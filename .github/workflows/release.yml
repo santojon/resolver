@@ -1,0 +1,98 @@
+name: Release
+
+# Keep this file as .github/workflows/release.yml: the package's trusted publisher on npmjs.com
+# names it. Everything that can fail runs before `npm publish`, which cannot be undone.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+
+      - name: Check the tag against the package version
+        id: package
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF" != "refs/tags/v$version" ]; then
+            echo "::error::$GITHUB_REF does not match the package version; expected the tag v$version."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Read the CHANGELOG section
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          awk -v version="$VERSION" '
+            /^## / {
+              if (found) exit
+              heading = $2
+              sub(/^v/, "", heading)
+              found = heading == version
+              next
+            }
+            found
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::CHANGELOG.md has no section for $VERSION."
+            exit 1
+          fi
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check
+      - run: pnpm run build
+      - run: pnpm run check:pack
+
+      - name: Pack and write the SBOM and the checksum
+        id: pack
+        run: |
+          out="$RUNNER_TEMP/release"
+          pnpm pack --pack-destination "$out"
+          tarball=$(ls "$out"/*.tgz)
+          npm sbom --sbom-format cyclonedx --omit dev > "${tarball%.tgz}.cdx.json"
+          (cd "$out" && sha256sum -- *.tgz > SHA256SUMS)
+          cat "$out/SHA256SUMS"
+          echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
+
+      - name: Publish to npm
+        env:
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          tag=latest
+          case "$VERSION" in *-*) tag=next ;; esac
+          npm publish "$TARBALL" --provenance --access public --tag "$tag"
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          flags=()
+          case "$VERSION" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "v$VERSION" "$RUNNER_TEMP"/release/* \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
