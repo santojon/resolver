@@ -1,10 +1,9 @@
 export { evaluate, nextChange, passing } from "./conditions";
 export { definitionCondition, expandCondition } from "./definitions";
 export { evaluateField, OPERATORS, type Operators } from "./fields";
-export { MAX_COMPOSITE_DEPTH, absentIn, dedupeShortcuts, resolve } from "./resolve";
+export { MAX_COMPOSITE_DEPTH, absentIn, dedupeAdded, resolve } from "./resolve";
 export { placeManually, sortIds } from "./sorting";
 export type {
-  AppId,
   Cell,
   CellState,
   ChildProvenance,
@@ -28,12 +27,14 @@ export type {
   FilterCondition,
   FilterDefinition,
   FilterSource,
+  ItemId,
   MemberValue,
   OptionValue,
   ProvidedSource,
   Request,
   Result,
   ResultState,
+  Roles,
   Snapshot,
   Sort,
   SortDefinition,

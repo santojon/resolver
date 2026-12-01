@@ -1,7 +1,7 @@
 // Field conditions: each operator over a known value, unknown for anything else unless the
 // condition says what a value not known reads as.
 import { cellOf, dayEnd, dayStart, localDay, plainText } from "./cells";
-import type { AppId, Clock, FieldCondition, FieldType, Snapshot } from "./types";
+import type { ItemId, Clock, FieldCondition, FieldType, Snapshot } from "./types";
 
 export type Truth = boolean | undefined;
 
@@ -130,11 +130,11 @@ function test(condition: FieldCondition, type: FieldType, have: unknown, clock: 
 /** True, false or unknown; negation keeps unknown unknown. */
 export function evaluateField(
   condition: FieldCondition,
-  app: AppId,
+  item: ItemId,
   snapshot: Snapshot,
   clock: Clock,
 ): Truth {
-  const cell = cellOf(snapshot, app, condition.field);
+  const cell = cellOf(snapshot, item, condition.field);
   const known = cell?.state === "known" || cell?.state === "stale";
   const type = snapshot.fields[condition.field];
   const offered = type && (OPERATORS[type.kind] as readonly string[]).includes(condition.operator);

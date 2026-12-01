@@ -1,6 +1,6 @@
-// A random order that is a function of its seed, the shelf and the set of apps, so the same inputs
+// A random order that is a function of its seed, the view and the set of items, so the same inputs
 // always give the same shuffle.
-import type { AppId } from "./types";
+import type { ItemId } from "./types";
 
 function hash(text: string, start = 0x811c9dc5): number {
   let h = start;
@@ -23,12 +23,12 @@ function generator(seed: number): () => number {
   };
 }
 
-export function seededShuffle(ids: readonly AppId[], seed: number, shelfId: string): AppId[] {
+export function seededShuffle(ids: readonly ItemId[], seed: number, viewId: string): ItemId[] {
   const out = [...ids].sort((a, b) => a - b);
-  const next = generator(hash(`${shelfId}\u0000${out.join(",")}`, hash(String(seed))));
+  const next = generator(hash(`${viewId}\u0000${out.join(",")}`, hash(String(seed))));
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(next() * (i + 1));
-    [out[i], out[j]] = [out[j] as AppId, out[i] as AppId];
+    [out[i], out[j]] = [out[j] as ItemId, out[i] as ItemId];
   }
   return out;
 }

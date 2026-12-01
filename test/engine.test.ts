@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  type AppId,
+  type ItemId,
   type Cell,
   type Condition,
   type Definitions,
@@ -25,7 +25,7 @@ const definitions: Definitions = {
   filters: {
     shortGame: {
       condition: {
-        field: "game.playtime",
+        field: "item.playtime",
         operator: "lessThanOrEqual",
         value: { option: "hours", default: 2, times: 60 },
         unknownAs: 0,
@@ -37,7 +37,7 @@ const definitions: Definitions = {
         ifMissing: { match: "all", conditions: [] },
         ifEmpty: { match: "all", conditions: [] },
         otherwise: {
-          field: "game.genres",
+          field: "item.genres",
           operator: "hasAnyOf",
           value: { option: "tags" },
           ifUnknown: false,
@@ -45,8 +45,8 @@ const definitions: Definitions = {
       },
       joined: true,
     },
-    steamOnly: {
-      condition: { field: "game.nonSteam", operator: "equals", value: false, unknownAs: false },
+    catalogOnly: {
+      condition: { field: "item.added", operator: "equals", value: false, unknownAs: false },
     },
     shared: {
       condition: {
@@ -60,23 +60,31 @@ const definitions: Definitions = {
     neither: { condition: { match: "any", conditions: { option: "conditions" }, negate: true } },
   },
   sorts: {
-    byName: { parts: [{ field: "game.name", unknownAs: "" }] },
-    longest: { parts: [{ field: "game.playtime", descending: true, unknownAs: 0 }] },
+    byName: { parts: [{ field: "item.name", unknownAs: "" }] },
+    longest: { parts: [{ field: "item.playtime", descending: true, unknownAs: 0 }] },
   },
 };
 const byName = { keys: "byName" };
 
 type Row = Record<string, unknown>;
 
-function world(rows: Record<AppId, Row>, fields: Record<string, FieldType> = {}): Snapshot {
+const roles = {
+  name: "item.name",
+  hidden: "item.hidden",
+  added: "item.added",
+  group: "item.group",
+};
+
+function world(rows: Record<ItemId, Row>, fields: Record<string, FieldType> = {}): Snapshot {
   const types: Record<string, FieldType> = {
-    "game.name": { kind: "string" },
-    "game.nonSteam": { kind: "boolean" },
-    "game.hidden": { kind: "boolean" },
-    "game.playtime": { kind: "duration" },
+    "item.name": { kind: "string" },
+    "item.added": { kind: "boolean" },
+    "item.hidden": { kind: "boolean" },
+    "item.group": { kind: "string" },
+    "item.playtime": { kind: "duration" },
     ...fields,
   };
-  const cells = new Map<string, Map<AppId, Cell>>();
+  const cells = new Map<string, Map<ItemId, Cell>>();
   for (const [id, row] of Object.entries(rows)) {
     for (const [field, value] of Object.entries(row)) {
       if (!cells.has(field)) cells.set(field, new Map());
@@ -87,19 +95,19 @@ function world(rows: Record<AppId, Row>, fields: Record<string, FieldType> = {})
       cells.get(field)?.set(Number(id), cell);
     }
   }
-  return { apps: Object.keys(rows).map(Number), fields: types, cells };
+  return { items: Object.keys(rows).map(Number), fields: types, cells, roles };
 }
 
-const list = (apps: AppId[], family: "list" | "collection" | "external" = "list"): Source => ({
+const list = (items: ItemId[], family: "list" | "collection" | "external" = "list"): Source => ({
   kind: "provided",
-  id: `l${apps.join("-")}`,
+  id: `l${items.join("-")}`,
   family,
-  apps,
+  items,
 });
 const ask = (source: Source, extra: Partial<Request> = {}): Request => ({
   source,
   limit: 20,
-  shelfId: "s",
+  viewId: "s",
   seed: 7,
   clock,
   definitions,
@@ -107,73 +115,73 @@ const ask = (source: Source, extra: Partial<Request> = {}): Request => ({
   ...extra,
 });
 
-const names = (...pairs: [AppId, string][]) =>
-  world(Object.fromEntries(pairs.map(([id, name]) => [id, { "game.name": name }])));
+const names = (...pairs: [ItemId, string][]) =>
+  world(Object.fromEntries(pairs.map(([id, name]) => [id, { "item.name": name }])));
 
 describe("field conditions", () => {
   const s = world(
     {
       1: {
-        "game.playtime": 30,
-        "game.genres": ["RPG"],
-        "game.lastPlayed": Date.parse("2026-10-14T08:00:00Z"),
+        "item.playtime": 30,
+        "item.genres": ["RPG"],
+        "item.lastPlayed": Date.parse("2026-10-14T08:00:00Z"),
       },
-      2: { "game.playtime": { state: "stale", value: 300 }, "game.genres": [] },
-      3: { "game.playtime": { state: "unknown" }, "game.genres": [] },
+      2: { "item.playtime": { state: "stale", value: 300 }, "item.genres": [] },
+      3: { "item.playtime": { state: "unknown" }, "item.genres": [] },
     },
-    { "game.genres": { kind: "set" }, "game.lastPlayed": { kind: "datetime" } },
+    { "item.genres": { kind: "set" }, "item.lastPlayed": { kind: "datetime" } },
   );
-  const at = (c: Condition, app: AppId) => evaluate(c, app, s, clock);
+  const at = (c: Condition, item: ItemId) => evaluate(c, item, s, clock);
 
   it("compares known and stale values, and leaves the rest unknown, negated or not", () => {
-    const short: Condition = { field: "game.playtime", operator: "lessThan", value: 60 };
+    const short: Condition = { field: "item.playtime", operator: "lessThan", value: 60 };
     expect([at(short, 1), at(short, 2), at(short, 3)]).toEqual([true, false, undefined]);
     expect(at({ ...short, negate: true }, 3)).toBeUndefined();
-    expect(at({ field: "game.playtime", operator: "isUnknown" }, 3)).toBe(true);
+    expect(at({ field: "item.playtime", operator: "isUnknown" }, 3)).toBe(true);
   });
 
   it("joins unknowns with three-valued logic", () => {
-    const unknown: Condition = { field: "game.playtime", operator: "greaterThan", value: 1 };
-    const no: Condition = { field: "game.genres", operator: "has", value: "Puzzle" };
+    const unknown: Condition = { field: "item.playtime", operator: "greaterThan", value: 1 };
+    const no: Condition = { field: "item.genres", operator: "has", value: "Puzzle" };
     expect(at({ match: "all", conditions: [unknown, no] }, 3)).toBe(false);
     expect(at({ match: "any", conditions: [unknown, no] }, 3)).toBeUndefined();
     expect(at({ match: "any", conditions: [], negate: true }, 3)).toBe(true);
   });
 
   it("makes a wrong operator or value unknown", () => {
-    expect(at({ field: "game.playtime", operator: "contains", value: "3" }, 1)).toBeUndefined();
-    expect(at({ field: "game.playtime", operator: "lessThan", value: "60" }, 1)).toBeUndefined();
+    expect(at({ field: "item.playtime", operator: "contains", value: "3" }, 1)).toBeUndefined();
+    expect(at({ field: "item.playtime", operator: "lessThan", value: "60" }, 1)).toBeUndefined();
   });
 
   it("offers lists on numbers and text, patterns, every member of a set and times in ms", () => {
     const t = world(
       {
-        1: { "game.name": "Moon Racer", "game.tags": ["Co-op", "RPG"], "game.seen": 1000 },
-        2: { "game.name": "star", "game.tags": ["rpg"], "game.seen": 3000 },
+        1: { "item.name": "Moon Racer", "item.tags": ["Co-op", "RPG"], "item.seen": 1000 },
+        2: { "item.name": "star", "item.tags": ["rpg"], "item.seen": 3000 },
       },
       {
-        "game.tags": { kind: "set" },
-        "game.seen": { kind: "datetime" },
-        "game.id": { kind: "number" },
+        "item.tags": { kind: "set" },
+        "item.seen": { kind: "datetime" },
+        "item.id": { kind: "number" },
       },
     );
-    const on = (c: Condition) => [1, 2].filter((app) => evaluate(c, app, t, clock) === true);
-    expect(on({ field: "game.name", operator: "isAnyOf", value: ["STAR"] })).toEqual([2]);
-    expect(on({ field: "game.name", operator: "matches", value: "racer$" })).toEqual([1]);
+    const on = (c: Condition) => [1, 2].filter((item) => evaluate(c, item, t, clock) === true);
+    expect(on({ field: "item.name", operator: "isAnyOf", value: ["STAR"] })).toEqual([2]);
+    expect(on({ field: "item.name", operator: "matches", value: "racer$" })).toEqual([1]);
     expect(
-      on({ field: "game.name", operator: "matches", value: "Racer$", matchCase: true }),
+      on({ field: "item.name", operator: "matches", value: "Racer$", matchCase: true }),
     ).toEqual([1]);
-    expect(on({ field: "game.tags", operator: "hasAllOf", value: ["co-op", "rpg"] })).toEqual([1]);
-    expect(on({ field: "game.tags", operator: "has", value: "RPG", matchCase: true })).toEqual([1]);
-    expect(on({ field: "game.seen", operator: "greaterThan", value: 2000 })).toEqual([2]);
-    expect(evaluate({ field: "game.name", operator: "matches", value: "(" }, 1, t, clock)).toBe(
+    expect(on({ field: "item.tags", operator: "hasAllOf", value: ["co-op", "rpg"] })).toEqual([1]);
+    expect(on({ field: "item.tags", operator: "has", value: "RPG", matchCase: true })).toEqual([1]);
+    expect(on({ field: "item.seen", operator: "greaterThan", value: 2000 })).toEqual([2]);
+    expect(evaluate({ field: "item.name", operator: "matches", value: "(" }, 1, t, clock)).toBe(
       undefined,
     );
   });
 
   it("tests a stand-in or gives an answer for a value not known, before its negation", () => {
     const stand: Condition = {
-      field: "game.playtime",
+      field: "item.playtime",
       operator: "lessThan",
       value: 60,
       unknownAs: 0,
@@ -181,7 +189,7 @@ describe("field conditions", () => {
     expect(at(stand, 3)).toBe(true);
     expect(at({ ...stand, negate: true }, 3)).toBe(false);
     const answer: Condition = {
-      field: "game.playtime",
+      field: "item.playtime",
       operator: "lessThan",
       value: 60,
       ifUnknown: false,
@@ -191,17 +199,17 @@ describe("field conditions", () => {
   });
 
   it("counts days in local time", () => {
-    const yesterday: Condition = { field: "game.lastPlayed", operator: "withinLastDays", value: 1 };
+    const yesterday: Condition = { field: "item.lastPlayed", operator: "withinLastDays", value: 1 };
     expect(at(yesterday, 1)).toBe(true);
     const west = { ...clock, offsetMinutes: -600 };
     expect(
-      evaluate({ field: "game.lastPlayed", operator: "before", value: "2026-10-14" }, 1, s, west),
+      evaluate({ field: "item.lastPlayed", operator: "before", value: "2026-10-14" }, 1, s, west),
     ).toBe(true);
     expect(
-      evaluate({ field: "game.lastPlayed", operator: "before", value: "2026-10-14" }, 1, s, clock),
+      evaluate({ field: "item.lastPlayed", operator: "before", value: "2026-10-14" }, 1, s, clock),
     ).toBe(false);
     expect(
-      evaluate({ field: "game.lastPlayed", operator: "after", value: "2026-10-13" }, 1, s, west),
+      evaluate({ field: "item.lastPlayed", operator: "after", value: "2026-10-13" }, 1, s, west),
     ).toBe(false);
   });
 });
@@ -210,28 +218,28 @@ describe("reading a filter condition through its definition", () => {
   const s = world(
     {
       1: {
-        "game.playtime": 30,
-        "game.seen": Date.parse("2026-10-15T11:00:00Z"),
-        "game.tags": ["a"],
-        "game.genres": ["a"],
+        "item.playtime": 30,
+        "item.seen": Date.parse("2026-10-15T11:00:00Z"),
+        "item.tags": ["a"],
+        "item.genres": ["a"],
       },
       2: {
-        "game.playtime": 600,
-        "game.seen": Date.parse("2026-10-01T00:00:00Z"),
-        "game.tags": ["b"],
-        "game.genres": ["b"],
+        "item.playtime": 600,
+        "item.seen": Date.parse("2026-10-01T00:00:00Z"),
+        "item.tags": ["b"],
+        "item.genres": ["b"],
       },
       3: {
-        "game.playtime": { state: "unknown" },
-        "game.seen": { state: "unknown" },
-        "game.tags": [],
-        "game.genres": [],
+        "item.playtime": { state: "unknown" },
+        "item.seen": { state: "unknown" },
+        "item.tags": [],
+        "item.genres": [],
       },
     },
     {
-      "game.seen": { kind: "datetime" },
-      "game.tags": { kind: "set" },
-      "game.genres": { kind: "set" },
+      "item.seen": { kind: "datetime" },
+      "item.tags": { kind: "set" },
+      "item.genres": { kind: "set" },
     },
   );
   const read = (filter: string, options: Record<string, unknown>, defs = definitions) =>
@@ -250,7 +258,7 @@ describe("reading a filter condition through its definition", () => {
       filters: {
         level: {
           condition: {
-            field: "game.playtime",
+            field: "item.playtime",
             operator: "greaterThan",
             value: { option: "level", map: { low: 10, high: 100 } },
           },
@@ -270,7 +278,7 @@ describe("reading a filter condition through its definition", () => {
       filters: {
         seenWithin: {
           condition: {
-            field: "game.seen",
+            field: "item.seen",
             operator: "greaterThanOrEqual",
             value: { secondsAgo: { option: "days", default: 1, times: 86_400 } },
             ifUnknown: false,
@@ -292,7 +300,7 @@ describe("reading a filter condition through its definition", () => {
         mode: {
           condition: {
             option: "mode",
-            cases: { long: { field: "game.playtime", operator: "greaterThan", value: 60 } },
+            cases: { long: { field: "item.playtime", operator: "greaterThan", value: 60 } },
           },
         },
       },
@@ -314,19 +322,19 @@ describe("reading a filter condition through its definition", () => {
             match: "weighted",
             conditions: {
               option: "tags",
-              each: { field: "game.tags", operator: "has", ifUnknown: false },
+              each: { field: "item.tags", operator: "has", ifUnknown: false },
             },
             threshold: { option: "min", default: 1 },
           },
         },
         named: {
-          condition: { field: "game.name", operator: "matches", value: { option: "pattern" } },
+          condition: { field: "item.name", operator: "matches", value: { option: "pattern" } },
         },
       },
     };
     expect(on(read("among", { tags: ["a", "b"] }, defs))).toEqual([1, 2]);
     expect(on(read("among", { tags: ["a", "b"], min: 2 }, defs))).toEqual([]);
-    const names = world({ 1: { "game.name": "Moon" }, 2: { "game.name": "Star" } });
+    const names = world({ 1: { "item.name": "Moon" }, 2: { "item.name": "Star" } });
     const broken = expandCondition({ filter: "named", options: { pattern: "(" } }, defs, clock);
     expect(passing(broken, [1, 2], names, clock)).toEqual([1, 2]);
   });
@@ -417,7 +425,7 @@ describe("clock conditions", () => {
     const at = { now: Date.parse("2026-10-15T15:20:00Z"), offsetMinutes: 0 };
     expect(nextChange(hours(9, 18), 0, empty, at)).toBe(Date.parse("2026-10-15T18:00:00Z"));
     expect(nextChange(hours(5, 5), 0, empty, at)).toBeUndefined();
-    const flag: Condition = { field: "game.nonSteam", operator: "isKnown" };
+    const flag: Condition = { field: "item.added", operator: "isKnown" };
     expect(nextChange(flag, 0, empty, at)).toBeUndefined();
     const shifted = { ...at, offsetMinutes: 330 };
     expect(nextChange(hours(9, 21), 0, empty, shifted)).toBe(Date.parse("2026-10-15T15:30:00Z"));
@@ -427,24 +435,24 @@ describe("clock conditions", () => {
 describe("sorting", () => {
   it("keeps equal keys in their incoming order and reverses a single key whole", () => {
     const s = names([1, "B"], [2, "A"], [3, "B"]);
-    const ctx = { snapshot: s, seed: 1, shelfId: "s", definitions };
+    const ctx = { snapshot: s, seed: 1, viewId: "s", definitions };
     expect(sortIds([3, 1, 2], byName, ctx)).toEqual([2, 3, 1]);
     expect(sortIds([3, 1, 2], { ...byName, reverse: true }, ctx)).toEqual([1, 3, 2]);
   });
 
-  it("puts apps without a field's value last in both directions", () => {
+  it("puts items without a field's value last in both directions", () => {
     const s = world({
-      1: { "game.playtime": 5 },
-      2: { "game.playtime": { state: "unknown" } },
-      3: { "game.playtime": 9 },
+      1: { "item.playtime": 5 },
+      2: { "item.playtime": { state: "unknown" } },
+      3: { "item.playtime": 9 },
     });
-    const ctx = { snapshot: s, seed: 1, shelfId: "s" };
-    expect(sortIds([1, 2, 3], { keys: "game.playtime" }, ctx)).toEqual([1, 3, 2]);
-    expect(sortIds([1, 2, 3], { keys: "game.playtime", reverse: true }, ctx)).toEqual([3, 1, 2]);
+    const ctx = { snapshot: s, seed: 1, viewId: "s" };
+    expect(sortIds([1, 2, 3], { keys: "item.playtime" }, ctx)).toEqual([1, 3, 2]);
+    expect(sortIds([1, 2, 3], { keys: "item.playtime", reverse: true }, ctx)).toEqual([3, 1, 2]);
   });
 
-  it("gives the same random order for the same seed, shelf and apps", () => {
-    const ctx = { snapshot: names(), seed: 3, shelfId: "s" };
+  it("gives the same random order for the same seed, view and items", () => {
+    const ctx = { snapshot: names(), seed: 3, viewId: "s" };
     const ids = Array.from({ length: 20 }, (_, i) => i + 1);
     const once = sortIds(ids, { keys: "random" }, ctx);
     expect(sortIds([...ids].reverse(), { keys: "random" }, ctx)).toEqual(once);
@@ -454,23 +462,23 @@ describe("sorting", () => {
 
   it("breaks ties with the next key of a chain and skips manual and random inside it", () => {
     const s = world({
-      1: { "game.playtime": 5, "game.name": "B" },
-      2: { "game.playtime": 5, "game.name": "A" },
-      3: { "game.playtime": 9, "game.name": "C" },
+      1: { "item.playtime": 5, "item.name": "B" },
+      2: { "item.playtime": 5, "item.name": "A" },
+      3: { "item.playtime": 9, "item.name": "C" },
     });
-    const ctx = { snapshot: s, seed: 1, shelfId: "s", definitions };
+    const ctx = { snapshot: s, seed: 1, viewId: "s", definitions };
     expect(sortIds([1, 2, 3], { keys: ["longest", "manual", "byName"] }, ctx)).toEqual([3, 2, 1]);
     expect(
       sortIds([1, 2, 3], { keys: ["longest", "byName"], reverse: [true, false] }, ctx),
     ).toEqual([2, 1, 3]);
   });
 
-  it("orders a defined key by its parts, stand-ins and conditions, last the apps with neither", () => {
+  it("orders a defined key by its parts, stand-ins and conditions, last the items with neither", () => {
     const s = world({
-      1: { "game.playtime": 90, "game.name": "C" },
-      2: { "game.playtime": { state: "unknown" }, "game.name": "A" },
-      3: { "game.playtime": 30, "game.name": "B" },
-      4: { "game.playtime": 90, "game.name": "D" },
+      1: { "item.playtime": 90, "item.name": "C" },
+      2: { "item.playtime": { state: "unknown" }, "item.name": "A" },
+      3: { "item.playtime": 30, "item.name": "B" },
+      4: { "item.playtime": 90, "item.name": "D" },
     });
     const sorts = {
       ...definitions.sorts,
@@ -478,18 +486,18 @@ describe("sorting", () => {
         parts: [
           {
             condition: {
-              field: "game.playtime",
+              field: "item.playtime",
               operator: "lessThan",
               value: 60,
               ifUnknown: false,
             },
             descending: true,
           },
-          { field: "game.playtime", descending: true },
+          { field: "item.playtime", descending: true },
         ],
       },
     } as const;
-    const ctx = { snapshot: s, seed: 1, shelfId: "s", definitions: { sorts } };
+    const ctx = { snapshot: s, seed: 1, viewId: "s", definitions: { sorts } };
     expect(sortIds([1, 2, 3, 4], { keys: "longest" }, ctx)).toEqual([1, 4, 3, 2]);
     expect(sortIds([1, 2, 3, 4], { keys: "longest", reverse: true }, ctx)).toEqual([2, 3, 4, 1]);
     expect(sortIds([1, 2, 3, 4], { keys: "shortFirst" }, ctx)).toEqual([3, 1, 4, 2]);
@@ -511,7 +519,7 @@ describe("composites", () => {
     expect(resolve(ask(both), s).ids).toEqual([2]);
   });
 
-  it("applies each child's own pick: its sort, its limit and its placed apps", () => {
+  it("applies each child's own pick: its sort, its limit and its placed items", () => {
     const source: Source = {
       kind: "composite",
       combine: "union",
@@ -542,7 +550,7 @@ describe("composites", () => {
       kind: "provided",
       id: "x",
       family: "online",
-      apps: [],
+      items: [],
       state: "error",
     };
     const source: Source = {
@@ -556,10 +564,10 @@ describe("composites", () => {
     expect(result.from.get(2)).toBe(2);
   });
 
-  it("leaves out of a joined result the apps that lack its data, negated or not", () => {
+  it("leaves out of a joined result the items that lack its data, negated or not", () => {
     const data = world(
-      { 1: { "game.genres": ["RPG"] }, 2: { "game.genres": ["Puzzle"] }, 3: {} },
-      { "game.genres": { kind: "set" } },
+      { 1: { "item.genres": ["RPG"] }, 2: { "item.genres": ["Puzzle"] }, 3: {} },
+      { "item.genres": { kind: "set" } },
     );
     const genres = (negate?: true): Source => ({
       kind: "composite",
@@ -573,25 +581,49 @@ describe("composites", () => {
     });
     expect(resolve(ask(genres()), data).ids).toEqual([1]);
     expect(resolve(ask(genres(true)), data).ids).toEqual([2]);
-    const onlySteam: Source = { ...genres(), joinedFilter: { filter: "steamOnly" } } as Source;
-    expect(resolve(ask(onlySteam), data).absent).toEqual(["joined-result condition steamOnly"]);
+    const onlyCatalog: Source = { ...genres(), joinedFilter: { filter: "catalogOnly" } } as Source;
+    expect(resolve(ask(onlyCatalog), data).absent).toEqual(["joined-result condition catalogOnly"]);
   });
 });
 
 describe("the result", () => {
   const s = names([1, "Moon"], [2, "Moon"], [3, "Star"], [4, "Moon"]);
-  const shortcuts = world({
-    1: { "game.name": "Moon", "game.nonSteam": true },
-    2: { "game.name": "moon!", "game.nonSteam": true },
-    3: { "game.name": "", "game.nonSteam": true },
-    4: { "game.name": "Moon" },
+  const added = world({
+    1: { "item.name": "Moon", "item.added": true },
+    2: { "item.name": "moon!", "item.added": true },
+    3: { "item.name": "", "item.added": true },
+    4: { "item.name": "Moon" },
   });
 
-  it("keeps the first shortcut of a name and every Steam app, and lets a Steam app win the name option", () => {
-    expect(resolve(ask(list([1, 2, 3, 4], "external")), shortcuts).ids).toEqual([1, 4]);
-    expect(resolve(ask(list([1, 2, 4], "list"), { dedupeByName: true }), shortcuts).ids).toEqual([
+  it("keeps the first added item of a name and every other, which wins the name option", () => {
+    expect(resolve(ask(list([1, 2, 3, 4], "external")), added).ids).toEqual([1, 4]);
+    expect(resolve(ask(list([1, 2, 4], "list"), { dedupeByName: true }), added).ids).toEqual([4]);
+  });
+
+  it("compares an item with no known name as its id, after the prefix it is given", () => {
+    const unnamed = world({ 1: {}, 2: { "item.name": "App 1" } });
+    const ask12 = (extra: Partial<Request>) =>
+      resolve(ask(list([1, 2]), { dedupeByName: true, ...extra }), unnamed).ids;
+    expect(ask12({})).toEqual([1, 2]);
+    expect(ask12({ unnamedPrefix: "App " })).toEqual([1]);
+  });
+
+  it("keeps added items of the same name that belong to different groups", () => {
+    const grouped = world({
+      1: { "item.name": "Moon", "item.added": true, "item.group": "a" },
+      2: { "item.name": "Moon", "item.added": true, "item.group": "b" },
+      3: { "item.name": "Moon", "item.added": true, "item.group": "a" },
+    });
+    expect(resolve(ask(list([1, 2, 3], "external")), grouped).ids).toEqual([1, 2]);
+  });
+
+  it("applies no rule whose field the snapshot does not name", () => {
+    expect(resolve(ask(list([1, 2, 3, 4], "external")), { ...added, roles: {} }).ids).toHaveLength(
       4,
-    ]);
+    );
+    const hidden = world({ 1: { "item.hidden": true }, 2: {} });
+    expect(resolve(ask(list([1, 2], "collection")), hidden).ids).toEqual([2]);
+    expect(resolve(ask(list([1, 2], "collection")), { ...hidden, roles: {} }).ids).toEqual([1, 2]);
   });
 
   it("cuts at the limit and tells the total apart from the page", () => {
@@ -601,43 +633,41 @@ describe("the result", () => {
 
   it("weighs, prefers and excludes by the conditions a composite type holds", () => {
     const s = world({
-      1: { "game.nonSteam": true, "game.hidden": false },
-      2: { "game.nonSteam": false, "game.hidden": true },
+      1: { "item.added": true, "item.hidden": false },
+      2: { "item.added": false, "item.hidden": true },
     });
-    const nonSteam: Condition = { field: "game.nonSteam", operator: "equals", value: true };
-    const hidden: Condition = { field: "game.hidden", operator: "equals", value: true };
+    const added: Condition = { field: "item.added", operator: "equals", value: true };
+    const hidden: Condition = { field: "item.hidden", operator: "equals", value: true };
     const passed = (c: Condition) =>
       passing(expandCondition(c, definitions, clock), [1, 2], s, clock);
     const weighted = (weights: number[]): Condition => ({
       filter: "shared",
-      options: { threshold: 2, conditions: [nonSteam, hidden], weights },
+      options: { threshold: 2, conditions: [added, hidden], weights },
     });
     expect(passed(weighted([2, 1]))).toEqual([1]);
     expect(passed(weighted([1, 2]))).toEqual([2]);
-    expect(passed({ filter: "either", options: { conditions: [nonSteam, hidden] } })).toEqual([
-      1, 2,
-    ]);
-    expect(passed({ filter: "neither", options: { conditions: [nonSteam] } })).toEqual([2]);
+    expect(passed({ filter: "either", options: { conditions: [added, hidden] } })).toEqual([1, 2]);
+    expect(passed({ filter: "neither", options: { conditions: [added] } })).toEqual([2]);
     expect(passed({ filter: "either", options: { conditions: [] } })).toEqual([]);
     expect(passed({ filter: "neither", options: { conditions: [] } })).toEqual([1, 2]);
   });
 
   it("weighs an unknown member as either way, unknown when that decides", () => {
-    const s = world({ 1: { "game.nonSteam": true, "game.hidden": { state: "unknown" } } });
-    const nonSteam: Condition = { field: "game.nonSteam", operator: "equals", value: true };
-    const hidden: Condition = { field: "game.hidden", operator: "equals", value: true };
+    const s = world({ 1: { "item.added": true, "item.hidden": { state: "unknown" } } });
+    const added: Condition = { field: "item.added", operator: "equals", value: true };
+    const hidden: Condition = { field: "item.hidden", operator: "equals", value: true };
     const group = (threshold: number): Condition => ({
       match: "weighted",
-      conditions: [nonSteam, hidden],
+      conditions: [added, hidden],
       threshold,
     });
     expect([1, 2, 3].map((t) => evaluate(group(t), 1, s, clock))).toEqual([true, undefined, false]);
   });
 
-  it("names what nothing holds and gives no app rather than widening", () => {
+  it("names what nothing holds and gives no item rather than widening", () => {
     const source: Source = {
       kind: "filter",
-      condition: { match: "any", conditions: [{ filter: "nope" }, { filter: "steamOnly" }] },
+      condition: { match: "any", conditions: [{ filter: "nope" }, { filter: "catalogOnly" }] },
     };
     expect(resolve(ask(source), s)).toMatchObject({
       ids: [],
@@ -657,7 +687,7 @@ describe("the result", () => {
     expect(resolve(ask(list([3, 1])), s).revision).not.toBe(a.revision);
   });
 
-  it("lays the manual order over the base sort, hidden apps left out", () => {
+  it("lays the manual order over the base sort, hidden items left out", () => {
     const result = resolve(
       ask(list([4, 3, 2, 1]), { sort: { keys: "manual" }, manualOrder: [3, 9, 2], hidden: [2] }),
       s,
@@ -668,16 +698,16 @@ describe("the result", () => {
 
 describe("filter sources and composite filters", () => {
   const s = world({
-    1: { "game.name": "C", "game.playtime": 30, "game.nonSteam": false },
-    2: { "game.name": "A", "game.playtime": 10, "game.nonSteam": true },
-    3: { "game.name": "B", "game.playtime": 20, "game.nonSteam": false },
+    1: { "item.name": "C", "item.playtime": 30, "item.added": false },
+    2: { "item.name": "A", "item.playtime": 10, "item.added": true },
+    3: { "item.name": "B", "item.playtime": 20, "item.added": false },
   });
-  const steam: Condition = {
+  const catalog: Condition = {
     match: "all",
-    conditions: [{ field: "game.nonSteam", operator: "equals", value: false }],
+    conditions: [{ field: "item.added", operator: "equals", value: false }],
   };
 
-  it("gives every app for a filter without a condition, with a sort of its own or not", () => {
+  it("gives every item for a filter without a condition, with a sort of its own or not", () => {
     expect(resolve(ask({ kind: "filter" }), s).ids).toEqual([2, 3, 1]);
     expect(
       resolve(ask({ kind: "filter", condition: { match: "all", conditions: [] } }), s).ids,
@@ -686,10 +716,10 @@ describe("filter sources and composite filters", () => {
   });
 
   it("orders a filter by its own sort, else by the sort it is given, else by name", () => {
-    const shelf = { sort: { keys: "longest", reverse: true } };
-    expect(resolve(ask({ kind: "filter", condition: steam }, shelf), s).ids).toEqual([3, 1]);
-    expect(resolve(ask({ kind: "filter", condition: steam }), s).ids).toEqual([3, 1]);
-    const own: Source = { kind: "filter", condition: steam, sort: { keys: "longest" } };
+    const view = { sort: { keys: "longest", reverse: true } };
+    expect(resolve(ask({ kind: "filter", condition: catalog }, view), s).ids).toEqual([3, 1]);
+    expect(resolve(ask({ kind: "filter", condition: catalog }), s).ids).toEqual([3, 1]);
+    const own: Source = { kind: "filter", condition: catalog, sort: { keys: "longest" } };
     expect(resolve(ask(own, { sort: { keys: "byName", reverse: true } }), s).ids).toEqual([3, 1]);
     const stated: Source = { ...own, sort: { keys: "longest", reverse: false } };
     expect(resolve(ask(stated, { sort: { keys: "byName", reverse: true } }), s).ids).toEqual([
@@ -698,19 +728,19 @@ describe("filter sources and composite filters", () => {
   });
 
   it("holds a composite's child filter on every child, together with the child's own", () => {
-    const online: Source = { kind: "provided", id: "o", family: "online", apps: [1, 2] };
+    const online: Source = { kind: "provided", id: "o", family: "online", items: [1, 2] };
     const same: Source = {
       kind: "provided",
       id: "c",
       family: "collection",
-      apps: [3, 2],
-      childFilter: steam,
+      items: [3, 2],
+      childFilter: catalog,
     };
     const other = list([2], "collection");
     const source: Source = {
       kind: "composite",
       combine: "union",
-      childFilter: steam,
+      childFilter: catalog,
       children: [{ source: online }, { source: same }, { source: other }],
     };
     expect(resolve(ask(source, { sort: { keys: "source_order" } }), s).ids).toEqual([1, 3]);
@@ -743,7 +773,7 @@ describe("filter sources and composite filters", () => {
   });
 });
 
-describe("the Engine's boundary", () => {
+describe("the engine's boundary", () => {
   it("imports nothing from outside its folder", () => {
     const dir = join(import.meta.dirname, "..", "src");
     for (const name of readdirSync(dir)) {

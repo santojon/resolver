@@ -19,7 +19,7 @@ import type {
 } from "./types";
 
 type Options = Readonly<Record<string, unknown>>;
-/** A tree, a constant for a definition that passes or fails every app, or unreadable. */
+/** A tree, a constant for a definition that passes or fails every item, or unreadable. */
 type Read = Condition | boolean | undefined;
 
 const UNREADABLE = Symbol("unreadable");

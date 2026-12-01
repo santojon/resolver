@@ -1,37 +1,55 @@
 // Reading the snapshot: a cell's value when it is known, and the local day of a time.
-import type { AppId, Cell, Clock, FieldId, FieldValue, Snapshot } from "./types";
+import type { Cell, Clock, FieldId, FieldValue, ItemId, Snapshot } from "./types";
 
 const DAY_MS = 86_400_000;
 
-export function cellOf(snapshot: Snapshot, app: AppId, field: FieldId): Cell | undefined {
-  return snapshot.cells.get(field)?.get(app);
+export function cellOf(snapshot: Snapshot, item: ItemId, field: FieldId): Cell | undefined {
+  return snapshot.cells.get(field)?.get(item);
 }
 
 /** The value of a known or stale cell; anything else has none. */
-export function knownValue(snapshot: Snapshot, app: AppId, field: FieldId): FieldValue | undefined {
-  const cell = cellOf(snapshot, app, field);
+export function knownValue(
+  snapshot: Snapshot,
+  item: ItemId,
+  field: FieldId,
+): FieldValue | undefined {
+  const cell = cellOf(snapshot, item, field);
   return cell && (cell.state === "known" || cell.state === "stale") ? cell.value : undefined;
 }
 
-export const numberOf = (snapshot: Snapshot, app: AppId, field: FieldId): number | undefined => {
-  const value = knownValue(snapshot, app, field);
+export const numberOf = (snapshot: Snapshot, item: ItemId, field: FieldId): number | undefined => {
+  const value = knownValue(snapshot, item, field);
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 };
 
-export const flagOf = (snapshot: Snapshot, app: AppId, field: FieldId): boolean =>
-  knownValue(snapshot, app, field) === true;
+export const flagOf = (snapshot: Snapshot, item: ItemId, field: FieldId): boolean =>
+  knownValue(snapshot, item, field) === true;
 
-export const textOf = (snapshot: Snapshot, app: AppId, field: FieldId): string | undefined => {
-  const value = knownValue(snapshot, app, field);
+export const textOf = (snapshot: Snapshot, item: ItemId, field: FieldId): string | undefined => {
+  const value = knownValue(snapshot, item, field);
   return typeof value === "string" ? value : undefined;
 };
 
+/** The known text of a role's field, when the snapshot names one. */
+export function roleText(
+  snapshot: Snapshot,
+  item: ItemId,
+  field: FieldId | undefined,
+): string | undefined {
+  return field === undefined ? undefined : textOf(snapshot, item, field);
+}
+
+/** Whether a role's field, when the snapshot names one, is known and true. */
+export function roleFlag(snapshot: Snapshot, item: ItemId, field: FieldId | undefined): boolean {
+  return field !== undefined && flagOf(snapshot, item, field);
+}
+
 export const membersOf = (
   snapshot: Snapshot,
-  app: AppId,
+  item: ItemId,
   field: FieldId,
 ): readonly string[] | undefined => {
-  const value = knownValue(snapshot, app, field);
+  const value = knownValue(snapshot, item, field);
   return Array.isArray(value) ? value : undefined;
 };
 

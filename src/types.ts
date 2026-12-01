@@ -1,13 +1,13 @@
-// What the Engine takes and gives: ids, conditions, sorts, a request over a snapshot, and a result
+// What the engine takes and gives: ids, conditions, sorts, a request over a snapshot, and a result
 // with its state. Plain data only, so any caller can build them.
 
-export type AppId = number;
+export type ItemId = number;
 export type FieldId = string;
 
 export type CellState = "known" | "stale" | "unknown" | "loading" | "error" | "offline" | "absent";
 export type FieldValue = boolean | number | string | readonly string[];
 
-/** One field of one app. Only a known or stale cell carries a value. */
+/** One field of one item. Only a known or stale cell carries a value. */
 export interface Cell {
   readonly state: CellState;
   readonly value?: FieldValue;
@@ -19,12 +19,28 @@ export type FieldType =
   | { readonly kind: "enum"; readonly values: readonly string[] }
   | { readonly kind: "set"; readonly values?: readonly string[] };
 
+/** The fields some of the engine's own rules read. A rule whose fields are not named is off. */
+export interface Roles {
+  /** The item's name, which the by-name rules compare. */
+  readonly name?: FieldId;
+  /** True for an item hidden in the library: collections and tabs leave it out unless asked. */
+  readonly hidden?: FieldId;
+  /**
+   * True for an item added by hand, which may repeat another: of the added items that share a
+   * name and a group only the first stays, and one without a name is left out. Needs `name`.
+   */
+  readonly added?: FieldId;
+  /** What tells added items of the same name apart, such as the program that opens them. */
+  readonly group?: FieldId;
+}
+
 /** The data one evaluation reads, gathered before it starts. */
 export interface Snapshot {
-  /** Every library app, in library order. */
-  readonly apps: readonly AppId[];
+  /** Every item in the library, in library order. */
+  readonly items: readonly ItemId[];
   readonly fields: Readonly<Record<FieldId, FieldType>>;
-  readonly cells: ReadonlyMap<FieldId, ReadonlyMap<AppId, Cell>>;
+  readonly cells: ReadonlyMap<FieldId, ReadonlyMap<ItemId, Cell>>;
+  readonly roles?: Roles;
   /** True while some cell the request reads has not arrived. */
   readonly loading?: boolean;
 }
@@ -35,7 +51,7 @@ export interface Clock {
   readonly offsetMinutes: number;
 }
 
-/** Passes the apps the definition of its type passes with these options, or the others when
+/** Passes the items the definition of its type passes with these options, or the others when
  *  negated. Without a definition, the request it is in is absent. */
 export interface FilterCondition {
   readonly filter: string;
@@ -59,9 +75,9 @@ export interface FieldCondition {
 }
 
 /**
- * Passes an app when all of its conditions pass it, or any one, or, weighted, when the weights of
+ * Passes an item when all of its conditions pass it, or any one, or, weighted, when the weights of
  * those that pass reach the threshold (1 unset; each weight 1 unset). A stored group without
- * conditions passes every app.
+ * conditions passes every item.
  */
 export interface ConditionGroup {
   readonly match: "all" | "any" | "weighted";
@@ -167,26 +183,32 @@ export interface Definitions {
   readonly sorts?: Readonly<Record<string, SortDefinition>>;
 }
 
+/**
+ * How a provided source's items are read: a `collection` or a `tab` leaves hidden items out and
+ * keeps added items of the same name once, and a collection counts its total; a `list` keeps only
+ * library items; `external` keeps added items of the same name once; `smart` keeps its own order
+ * under a manual sort; `online` reads a few more items past the limit.
+ */
 export type SourceFamily = "collection" | "tab" | "list" | "external" | "smart" | "online";
 
 /**
- * A source a provider answered before the evaluation: its apps in its own order, or none when no
+ * A source a provider answered before the evaluation: its items in its own order, or none when no
  * provider holds it.
  */
 export interface ProvidedSource {
   readonly kind: "provided";
   readonly id: string;
   readonly family: SourceFamily;
-  readonly apps?: readonly AppId[];
+  readonly items?: readonly ItemId[];
   readonly state?: "error" | "offline";
   readonly childFilter?: Condition;
-  /** For a smart source: the shelf's own condition. */
+  /** For a smart source: the view's own condition. */
   readonly condition?: Condition;
-  /** The hidden tab, which lists Steam-hidden apps. */
-  readonly keepsSteamHidden?: boolean;
+  /** For a collection or a tab that lists hidden items on purpose. */
+  readonly keepsHidden?: boolean;
 }
 
-/** The library's apps that pass a condition. */
+/** The library's items that pass a condition. */
 export interface FilterSource {
   readonly kind: "filter";
   readonly condition?: Condition;
@@ -198,7 +220,7 @@ export interface CompositeChild {
   readonly source: Source;
   readonly sort?: Sort;
   readonly limit?: number;
-  readonly placed?: readonly AppId[];
+  readonly placed?: readonly ItemId[];
 }
 
 export interface CompositeSource {
@@ -215,17 +237,22 @@ export interface Request {
   readonly source: Source;
   readonly limit: number;
   readonly sort?: Sort;
-  readonly manualOrder?: readonly AppId[];
+  readonly manualOrder?: readonly ItemId[];
   readonly manualBase?: Sort;
-  /** The apps the user removed from this shelf. */
-  readonly hidden?: readonly AppId[];
+  /** The items the user removed from this view. */
+  readonly hidden?: readonly ItemId[];
+  /** Keeps the first item of each name, except that one not added by hand wins over an added one. */
   readonly dedupeByName?: boolean;
-  readonly shelfId: string;
+  /** What `dedupeByName` compares an item with no known name as: this text and its id, the id
+   *  alone without it. */
+  readonly unnamedPrefix?: string;
+  /** The view this request fills, such as a row or a page; with `seed` it sets the random order. */
+  readonly viewId: string;
   /** Seeds the random order; the caller keeps it for as long as the order should hold. */
   readonly seed: number;
   readonly clock: Clock;
-  /** The order each order provider gave for the apps to sort, by sort key. */
-  readonly orders?: Readonly<Record<string, readonly AppId[]>>;
+  /** The order each order provider gave for the items to sort, by sort key. */
+  readonly orders?: Readonly<Record<string, readonly ItemId[]>>;
   readonly definitions?: Definitions;
   /** The order by name, where a source or the manual sort asks for one; incoming order without. */
   readonly nameSort?: Sort;
@@ -239,15 +266,15 @@ export interface ChildProvenance {
 }
 
 export interface Result {
-  readonly ids: readonly AppId[];
-  /** The apps matched before the limit, when the source can tell. */
+  readonly ids: readonly ItemId[];
+  /** The items matched before the limit, when the source can tell. */
   readonly total?: number;
   readonly state: ResultState;
   /** Every source, filter type or sort key the request named that nothing defines or holds. */
   readonly absent: readonly string[];
   /** Moves whenever the ids, the total or the state change. */
   readonly revision: string;
-  /** For each app, the top-level composite child that gave it, and each child's state and count. */
-  readonly from: ReadonlyMap<AppId, number>;
+  /** For each item, the top-level composite child that gave it, and each child's state and count. */
+  readonly from: ReadonlyMap<ItemId, number>;
   readonly children: readonly ChildProvenance[];
 }

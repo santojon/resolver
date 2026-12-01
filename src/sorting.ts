@@ -1,23 +1,23 @@
-// Sorting app ids: keys a definition gives, field keys, order providers' answers, a seeded random
+// Sorting item ids: keys a definition gives, field keys, order providers' answers, a seeded random
 // order and the manual order. Equal keys keep their incoming order.
 import { knownValue } from "./cells";
 import { evaluate } from "./conditions";
 import { definitionCondition } from "./definitions";
 import { seededShuffle } from "./random";
-import type { AppId, Clock, Definitions, FieldType, Snapshot, Sort, SortPart } from "./types";
+import type { ItemId, Clock, Definitions, FieldType, Snapshot, Sort, SortPart } from "./types";
 
-type Compare = (a: AppId, b: AppId) => number;
+type Compare = (a: ItemId, b: ItemId) => number;
 type Key = number | string | undefined;
 
 /** What a sort reads: the snapshot, the definitions, the providers' orders and the random seed. */
 export interface SortContext {
   readonly snapshot: Snapshot;
   readonly definitions?: Definitions;
-  readonly orders?: Readonly<Record<string, readonly AppId[]>>;
+  readonly orders?: Readonly<Record<string, readonly ItemId[]>>;
   /** The order the manual key alone stands on. */
   readonly nameSort?: Sort;
   readonly seed: number;
-  readonly shelfId: string;
+  readonly viewId: string;
   readonly clock?: Clock;
 }
 
@@ -44,15 +44,15 @@ function partCompare(part: SortPart, ctx: SortContext): Compare {
   if ("condition" in part) {
     const clock = ctx.clock ?? EPOCH;
     const condition = definitionCondition(part.condition, clock);
-    const passes = (app: AppId) =>
-      condition && evaluate(condition, app, s, clock) === true ? 1 : 0;
+    const passes = (item: ItemId) =>
+      condition && evaluate(condition, item, s, clock) === true ? 1 : 0;
     return (a, b) => sign * (passes(a) - passes(b));
   }
   const type = s.fields[part.field];
-  const key = (app: AppId) => keyOf(type, knownValue(s, app, part.field) ?? part.unknownAs);
+  const key = (item: ItemId) => keyOf(type, knownValue(s, item, part.field) ?? part.unknownAs);
   return (a, b) => {
     const [x, y] = [key(a), key(b)];
-    // The apps with no value stay last in the part's own direction.
+    // The items with no value stay last in the part's own direction.
     if (x === undefined || y === undefined) return compareKeys(x, y);
     return sign * compareKeys(x, y);
   };
@@ -71,7 +71,7 @@ function definedCompare(key: string, ctx: SortContext): Compare | undefined {
   };
 }
 
-// A field's known values in order, the apps without one last in both directions.
+// A field's known values in order, the items without one last in both directions.
 function fieldCompare(type: FieldType, field: string, reversed: boolean, s: Snapshot): Compare {
   return (a, b) => {
     const [x, y] = [keyOf(type, knownValue(s, a, field)), keyOf(type, knownValue(s, b, field))];
@@ -80,9 +80,9 @@ function fieldCompare(type: FieldType, field: string, reversed: boolean, s: Snap
   };
 }
 
-function providerCompare(order: readonly AppId[], reversed: boolean): Compare {
+function providerCompare(order: readonly ItemId[], reversed: boolean): Compare {
   const place = new Map(order.map((id, i) => [id, i] as const));
-  const at = (app: AppId) => place.get(app) ?? Number.MAX_SAFE_INTEGER;
+  const at = (item: ItemId) => place.get(item) ?? Number.MAX_SAFE_INTEGER;
   return (a, b) => (reversed ? -1 : 1) * (at(a) - at(b));
 }
 
@@ -117,7 +117,11 @@ function comparator(key: string, reversed: boolean, ctx: SortContext): Compare |
   return order ? providerCompare(order, reversed) : undefined;
 }
 
-export function sortIds(ids: readonly AppId[], sort: Sort | undefined, ctx: SortContext): AppId[] {
+export function sortIds(
+  ids: readonly ItemId[],
+  sort: Sort | undefined,
+  ctx: SortContext,
+): ItemId[] {
   const keys = sort ? keysOf(sort) : [];
   if (!sort || keys.length === 0) return [...ids];
   if (keys.length > 1) {
@@ -134,7 +138,7 @@ export function sortIds(ids: readonly AppId[], sort: Sort | undefined, ctx: Sort
   const reversed = reverseAt(sort, 0);
   // Alone, the manual key orders by name: the manual order goes over it.
   if (key === "manual") return ctx.nameSort ? sortIds(ids, ctx.nameSort, ctx) : [...ids];
-  if (key === "random") return seededShuffle(ids, ctx.seed, ctx.shelfId);
+  if (key === "random") return seededShuffle(ids, ctx.seed, ctx.viewId);
   if (key === "source_order") return reversed ? [...ids].reverse() : [...ids];
   // A defined key reversed alone reverses the whole order, its ties included.
   const defined = definedCompare(key, ctx);
@@ -146,17 +150,17 @@ export function sortIds(ids: readonly AppId[], sort: Sort | undefined, ctx: Sort
   return compare ? [...ids].sort(compare) : [...ids];
 }
 
-/** The manual order over a base order: placed apps the source gives, the others, then the rest. */
+/** The manual order over a base order: placed items the source gives, the others, then the rest. */
 export function placeManually(
-  ids: readonly AppId[],
-  manualOrder: readonly AppId[] | undefined,
-  hidden?: ReadonlySet<AppId>,
-): AppId[] {
+  ids: readonly ItemId[],
+  manualOrder: readonly ItemId[] | undefined,
+  hidden?: ReadonlySet<ItemId>,
+): ItemId[] {
   if (!manualOrder?.length) return [...ids];
   const present = new Set(ids);
-  const seen = new Set<AppId>();
-  const inSource: AppId[] = [];
-  const outside: AppId[] = [];
+  const seen = new Set<ItemId>();
+  const inSource: ItemId[] = [];
+  const outside: ItemId[] = [];
   for (const id of manualOrder) {
     if (seen.has(id)) continue;
     seen.add(id);

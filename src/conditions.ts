@@ -4,7 +4,7 @@
 import { evaluateClock, nextHourChange } from "./clock";
 import { evaluateField, type Truth } from "./fields";
 import type {
-  AppId,
+  ItemId,
   ClockCondition,
   Clock,
   Condition,
@@ -49,27 +49,27 @@ function joined(group: ConditionGroup, truths: Truth[]): Truth {
   return truths.includes(undefined) ? undefined : !decisive;
 }
 
-/** True, false or unknown for one app. */
-export function evaluate(c: Condition, app: AppId, s: Snapshot, clock: Clock, depth = 0): Truth {
+/** True, false or unknown for one item. */
+export function evaluate(c: Condition, item: ItemId, s: Snapshot, clock: Clock, depth = 0): Truth {
   if (depth > MAX_DEPTH || isFilter(c)) return undefined;
   if (isClock(c)) return evaluateClock(c, clock);
-  if (!isGroup(c)) return evaluateField(c, app, s, clock);
+  if (!isGroup(c)) return evaluateField(c, item, s, clock);
   if (c.conditions.length === 0 && c.match !== "weighted") return true;
   const truth = joined(
     c,
-    c.conditions.map((x) => evaluate(x, app, s, clock, depth + 1)),
+    c.conditions.map((x) => evaluate(x, item, s, clock, depth + 1)),
   );
   return truth === undefined || !c.negate ? truth : !truth;
 }
 
-/** The apps a condition passes; an unknown at the top leaves the app out. */
+/** The items a condition passes; an unknown at the top leaves the item out. */
 export function passing(
   c: Condition | undefined,
-  apps: readonly AppId[],
+  items: readonly ItemId[],
   s: Snapshot,
   clock: Clock,
-): AppId[] {
-  return c ? apps.filter((app) => evaluate(c, app, s, clock) === true) : [...apps];
+): ItemId[] {
+  return c ? items.filter((item) => evaluate(c, item, s, clock) === true) : [...items];
 }
 
 /** Every filter type the tree still names, at any depth. */
@@ -87,15 +87,15 @@ function readsClock(c: Condition, depth = 0): boolean {
 }
 
 /**
- * The first start of a local hour, up to eight days ahead, at which the condition gives the app
+ * The first start of a local hour, up to eight days ahead, at which the condition gives the item
  * another result; undefined when it reads no clock or never changes.
  */
 export function nextChange(
   c: Condition,
-  app: AppId,
+  item: ItemId,
   s: Snapshot,
   clock: Clock,
 ): number | undefined {
   if (!readsClock(c)) return undefined;
-  return nextHourChange(clock, (at) => evaluate(c, app, s, at));
+  return nextHourChange(clock, (at) => evaluate(c, item, s, at));
 }

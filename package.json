@@ -1,7 +1,7 @@
 {
   "name": "@santojon/resolver",
   "version": "0.1.0",
-  "description": "Deck Shelves' Engine: pure functions that choose and order a shelf's apps over a snapshot of their data.",
+  "description": "Picks and orders the items of a collection by rules: conditions with three-valued logic, sorts and composite sources over a snapshot of fields.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -40,9 +40,11 @@
     "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm run test"
   },
   "keywords": [
-    "deck-shelves",
-    "shelves",
-    "conditions"
+    "collection",
+    "filter",
+    "sort",
+    "conditions",
+    "rules"
   ],
   "author": "Jonathan Santos",
   "license": "MIT",
@@ -54,6 +56,10 @@
     "url": "https://github.com/santojon/resolver/issues"
   },
   "homepage": "https://github.com/santojon/resolver#readme",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
     "@biomejs/biome": "~2.6.7",

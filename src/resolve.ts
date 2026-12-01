@@ -1,17 +1,19 @@
 // A request to a result: each source kind and the steps they share, composites, the manual order,
 // the cut and the state.
-import { flagOf, plainText, textOf } from "./cells";
+import { plainText, roleFlag, roleText } from "./cells";
 import { filterTypes, isGroup, passing } from "./conditions";
 import { expandCondition } from "./definitions";
 import { evaluateField } from "./fields";
 import { revisionOf } from "./random";
 import { holdsSortKey, placeManually, type SortContext, sortIds } from "./sorting";
 import type {
-  AppId,
   ChildProvenance,
+  Clock,
   CompositeChild,
   CompositeSource,
   Condition,
+  FieldId,
+  ItemId,
   ProvidedSource,
   Request,
   Result,
@@ -26,7 +28,7 @@ const CHILD_CAP = 600;
 const OWN_LIMIT_CAP = 100;
 
 interface Resolved {
-  ids: AppId[];
+  ids: ItemId[];
   total?: number;
   state?: ResultState;
 }
@@ -35,7 +37,7 @@ interface Context {
   readonly request: Request;
   readonly snapshot: Snapshot;
   readonly sorting: SortContext;
-  readonly hidden: ReadonlySet<AppId>;
+  readonly hidden: ReadonlySet<ItemId>;
   readonly path: Set<Source>;
 }
 
@@ -53,29 +55,34 @@ function titleKey(name: string): string {
     .trim();
 }
 
-/** The first of the shortcuts that share a name and a launcher; Steam apps always stay. */
-export function dedupeShortcuts(ids: readonly AppId[], s: Snapshot): AppId[] {
+/** The first of the added items that share a name and a group; every other item stays. */
+export function dedupeAdded(ids: readonly ItemId[], s: Snapshot): ItemId[] {
+  if (s.roles?.name === undefined) return [...ids];
   const seen = new Set<string>();
-  return ids.filter((id) => {
-    if (!flagOf(s, id, "game.nonSteam")) return true;
-    const name = plainText(textOf(s, id, "game.name") ?? "");
-    if (!name) return false;
-    const key = `${name}\u0000${textOf(s, id, "game.launcher") ?? ""}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  return ids.filter((id) => !roleFlag(s, id, s.roles?.added) || firstOfName(s, id, seen));
 }
 
-/** The first app of each title, except that a Steam app displaces an earlier shortcut. */
-export function dedupeByTitle(ids: readonly AppId[], s: Snapshot): AppId[] {
-  const winner = new Map<string, AppId>();
-  const steam = (id: AppId) => !flagOf(s, id, "game.nonSteam");
+// Whether an added item is the first of its name and group, which is then remembered; one without
+// a name never is.
+function firstOfName(s: Snapshot, id: ItemId, seen: Set<string>): boolean {
+  const name = plainText(roleText(s, id, s.roles?.name) ?? "");
+  const key = `${name}\u0000${roleText(s, id, s.roles?.group) ?? ""}`;
+  if (!name || seen.has(key)) return false;
+  seen.add(key);
+  return true;
+}
+
+// An item not added by hand displaces an added one of the same name.
+const displaces = (s: Snapshot, id: ItemId, held: ItemId | undefined) =>
+  held === undefined || (!roleFlag(s, id, s.roles?.added) && roleFlag(s, held, s.roles?.added));
+
+/** The first item of each name, except that one not added by hand displaces an added one; an
+ *  item with no known name compares as the prefix and its id. */
+export function dedupeByTitle(ids: readonly ItemId[], s: Snapshot, unnamedPrefix = ""): ItemId[] {
+  const winner = new Map<string, ItemId>();
   for (const id of ids) {
-    const key = titleKey(textOf(s, id, "game.name") ?? `App ${id}`);
-    if (!key) continue;
-    const held = winner.get(key);
-    if (held === undefined || (steam(id) && !steam(held))) winner.set(key, id);
+    const key = titleKey(roleText(s, id, s.roles?.name) ?? `${unnamedPrefix}${id}`);
+    if (key && displaces(s, id, winner.get(key))) winner.set(key, id);
   }
   const kept = new Set(winner.values());
   return ids.filter((id) => kept.has(id));
@@ -87,25 +94,75 @@ function fetchSize(source: Source, limit: number, hidden: number): number {
   return Math.min(limit + hidden * 2 + extra, limit * 3);
 }
 
-function finish(ids: readonly AppId[], source: Source, limit: number, ctx: Context): AppId[] {
+function finish(ids: readonly ItemId[], source: Source, limit: number, ctx: Context): ItemId[] {
   let out = ids.filter((id) => !ctx.hidden.has(id));
-  if (ctx.request.dedupeByName && out.length > 1) out = dedupeByTitle(out, ctx.snapshot);
+  if (ctx.request.dedupeByName && out.length > 1)
+    out = dedupeByTitle(out, ctx.snapshot, ctx.request.unnamedPrefix);
   return out.slice(0, fetchSize(source, limit, ctx.hidden.size));
 }
 
-const HIDDEN_ONLY: Snapshot = {
-  apps: [0],
-  fields: { "game.hidden": { kind: "boolean" } },
-  cells: new Map([["game.hidden", new Map([[0, { state: "known", value: true }]])]]),
+const hiddenOnly = (field: FieldId): Snapshot => ({
+  items: [0],
+  fields: { [field]: { kind: "boolean" } },
+  cells: new Map([[field, new Map([[0, { state: "known", value: true }]])]]),
+});
+
+// A child filter that asks for hidden items keeps them in a collection or a tab: one of its
+// conditions on the hidden field passes a hidden item on its own.
+function asksForHidden(c: Condition | undefined, field: FieldId, clock: Clock): boolean {
+  if (!c) return false;
+  if (isGroup(c)) return c.conditions.some((x) => asksForHidden(x, field, clock));
+  if (!("field" in c) || c.field !== field) return false;
+  return evaluateField(c, 0, hiddenOnly(field), clock) === true;
+}
+
+function keepsHidden(source: ProvidedSource, s: Snapshot, clock: Clock): boolean {
+  const field = s.roles?.hidden;
+  return (
+    field === undefined ||
+    source.keepsHidden === true ||
+    asksForHidden(source.childFilter, field, clock)
+  );
+}
+
+const inLibrary = (s: Snapshot) => {
+  const library = new Set(s.items);
+  return (id: ItemId) => library.has(id);
 };
 
-// A child filter that asks for Steam-hidden apps keeps them in a collection or a tab: one of its
-// conditions on the hidden flag passes a hidden app on its own.
-function asksForHidden(c: Condition | undefined, clock: Request["clock"]): boolean {
-  if (!c) return false;
-  if (isGroup(c)) return c.conditions.some((x) => asksForHidden(x, clock));
-  if (!("field" in c) || c.field !== "game.hidden") return false;
-  return evaluateField(c, 0, HIDDEN_ONLY, clock) === true;
+// A collection or a tab: its child filter reads only library items, and added items of the same
+// name stay once after the sort.
+function held(
+  source: ProvidedSource,
+  given: ItemId[],
+  limit: number,
+  sort: Sort | undefined,
+  ctx: Context,
+): Resolved {
+  const { snapshot: s, request } = ctx;
+  let ids = keepsHidden(source, s, request.clock)
+    ? given
+    : given.filter((id) => !roleFlag(s, id, s.roles?.hidden));
+  if (source.childFilter)
+    ids = passing(source.childFilter, ids.filter(inLibrary(s)), s, request.clock);
+  ids = dedupeAdded(sortIds(ids, sort, ctx.sorting), s);
+  const total = source.family === "collection" ? ids.length : undefined;
+  return { ids: finish(ids, source, limit, ctx), total };
+}
+
+function answered(
+  source: ProvidedSource,
+  given: ItemId[],
+  sort: Sort | undefined,
+  ctx: Context,
+): ItemId[] {
+  const { snapshot: s, request } = ctx;
+  const listed = source.family === "list" ? given.filter(inLibrary(s)) : given;
+  const filtered = passing(source.childFilter, listed, s, request.clock);
+  const matched = passing(source.condition, filtered, s, request.clock);
+  const manual = source.family === "smart" && primaryKey(sort) === "manual";
+  const ordered = manual ? matched : sortIds(matched, sort, ctx.sorting);
+  return source.family === "external" ? dedupeAdded(ordered, s) : ordered;
 }
 
 function provided(
@@ -114,34 +171,12 @@ function provided(
   sort: Sort | undefined,
   ctx: Context,
 ): Resolved {
-  const { snapshot: s } = ctx;
-  if (!source.apps) return { ids: [], state: "absent" };
+  if (!source.items) return { ids: [], state: "absent" };
   if (source.state) return { ids: [], state: source.state };
-  const clock = ctx.request.clock;
-  const inLibrary = new Set(s.apps);
-  let ids = [...new Set(source.apps)];
-  const { family } = source;
-  if (family === "collection" || family === "tab") {
-    if (!source.keepsSteamHidden && !asksForHidden(source.childFilter, clock)) {
-      ids = ids.filter((id) => !flagOf(s, id, "game.hidden"));
-    }
-    if (source.childFilter)
-      ids = passing(
-        source.childFilter,
-        ids.filter((id) => inLibrary.has(id)),
-        s,
-        clock,
-      );
-    ids = dedupeShortcuts(sortIds(ids, sort, ctx.sorting), s);
-    const total = family === "collection" ? ids.length : undefined;
-    return { ids: finish(ids, source, limit, ctx), total };
-  }
-  if (family === "list") ids = ids.filter((id) => inLibrary.has(id));
-  if (source.childFilter) ids = passing(source.childFilter, ids, s, clock);
-  if (source.condition) ids = passing(source.condition, ids, s, clock);
-  if (!(family === "smart" && primaryKey(sort) === "manual")) ids = sortIds(ids, sort, ctx.sorting);
-  if (family === "external") ids = dedupeShortcuts(ids, s);
-  return { ids: finish(ids, source, limit, ctx) };
+  const ids = [...new Set(source.items)];
+  if (source.family === "collection" || source.family === "tab")
+    return held(source, ids, limit, sort, ctx);
+  return { ids: finish(answered(source, ids, sort, ctx), source, limit, ctx) };
 }
 
 function ownLimit(child: CompositeChild): number | undefined {
@@ -149,28 +184,24 @@ function ownLimit(child: CompositeChild): number | undefined {
   return Number.isFinite(n) && n >= 1 ? Math.min(Math.floor(n), OWN_LIMIT_CAP) : undefined;
 }
 
-// A child's own sort picks its games under any shelf sort; without one it follows the shelf, or
-// keeps its own order when the shelf sorts by source order.
-function childSort(
-  child: CompositeChild,
-  shelf: Sort | undefined,
-  byName?: Sort,
-): Sort | undefined {
-  if (!child.sort) return primaryKey(shelf) === "source_order" ? { keys: "source_order" } : shelf;
+// A child's own sort picks its items under any sort of the view; without one it follows the
+// view's, or keeps its own order when the view sorts by source order.
+function childSort(child: CompositeChild, view: Sort | undefined, byName?: Sort): Sort | undefined {
+  if (!child.sort) return primaryKey(view) === "source_order" ? { keys: "source_order" } : view;
   return primaryKey(child.sort) === "manual" ? byName : child.sort;
 }
 
-function interleave(groups: readonly AppId[][]): AppId[] {
-  const seen = new Set<AppId>();
-  const out: AppId[] = [];
+function interleave(groups: readonly ItemId[][]): ItemId[] {
+  const seen = new Set<ItemId>();
+  const out: ItemId[] = [];
   const cursors = groups.map(() => 0);
   for (let advanced = true; advanced; ) {
     advanced = false;
     groups.forEach((group, i) => {
       let at = cursors[i] ?? 0;
-      while (at < group.length && seen.has(group[at] as AppId)) at++;
+      while (at < group.length && seen.has(group[at] as ItemId)) at++;
       if (at < group.length) {
-        const id = group[at++] as AppId;
+        const id = group[at++] as ItemId;
         seen.add(id);
         out.push(id);
         advanced = true;
@@ -188,7 +219,7 @@ function childSource(child: CompositeChild, order: Sort | undefined): Source {
 }
 
 interface CompositeResolved extends Resolved {
-  from: Map<AppId, number>;
+  from: Map<ItemId, number>;
   children: ChildProvenance[];
 }
 
@@ -246,7 +277,7 @@ function composite(
     (primary === "random" && !picked);
   if (!keeps && merged.length > 1) merged = sortIds(merged, sort, ctx.sorting);
   const whole = results.every((r) => r.total !== undefined && !r.cut && r.ids.length === r.total);
-  const from = new Map<AppId, number>();
+  const from = new Map<ItemId, number>();
   groups.forEach((group, i) => {
     for (const id of group) if (!from.has(id)) from.set(id, i);
   });
@@ -272,12 +303,12 @@ function resolveSource(
   if (source.kind === "provided") return provided(source, limit, sort, ctx);
   if (source.kind === "composite") return composite(source, limit, sort, depth, ctx);
   // A filter orders by its own sort, else by the sort it is given, else by name; without a
-  // condition every app passes.
+  // condition every item passes.
   const own = source.sort
     ? { ...source.sort, reverse: source.sort.reverse ?? sort?.reverse }
     : (sort ?? ctx.request.nameSort);
-  const matched = passing(source.condition, ctx.snapshot.apps, ctx.snapshot, ctx.request.clock);
-  const ids = dedupeShortcuts(sortIds(matched, own, ctx.sorting), ctx.snapshot);
+  const matched = passing(source.condition, ctx.snapshot.items, ctx.snapshot, ctx.request.clock);
+  const ids = dedupeAdded(sortIds(matched, own, ctx.sorting), ctx.snapshot);
   return { ids: finish(ids, source, limit, ctx), total: ids.length };
 }
 
@@ -332,7 +363,7 @@ function absentFrom(request: Request, snapshot: Snapshot): string[] {
     if (seen.has(source)) return;
     seen.add(source);
     if (source.kind === "provided") {
-      if (!source.apps) out.push(`source ${source.id}`);
+      if (!source.items) out.push(`source ${source.id}`);
       conditions(source.childFilter);
       conditions(source.condition);
     } else if (source.kind === "filter") {
@@ -359,7 +390,7 @@ export function absentIn(request: Request, snapshot: Snapshot): string[] {
   return absentFrom(prepared(request), snapshot);
 }
 
-function result(ids: AppId[], state: ResultState, rest: Partial<Result> = {}): Result {
+function result(ids: ItemId[], state: ResultState, rest: Partial<Result> = {}): Result {
   const total = rest.total;
   return {
     ids,
@@ -386,7 +417,7 @@ export function resolve(given: Request, snapshot: Snapshot): Result {
       orders: request.orders,
       nameSort: request.nameSort,
       seed: request.seed,
-      shelfId: request.shelfId,
+      viewId: request.viewId,
       clock: request.clock,
     },
     hidden: new Set(request.hidden ?? []),
