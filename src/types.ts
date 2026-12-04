@@ -1,5 +1,6 @@
 // What the engine takes and gives: ids, conditions, sorts, a request over a snapshot, and a result
 // with its state. Plain data only, so any caller can build them.
+import type { Operators } from "./fields";
 
 export type ItemId = number;
 export type FieldId = string;
@@ -58,6 +59,9 @@ export interface FilterCondition {
   readonly options?: Readonly<Record<string, unknown>>;
   readonly negate?: boolean;
 }
+
+/** Any operator of any field type, with `isKnown` and `isUnknown`, which every type offers. */
+export type FieldOperator = Operators[keyof Operators][number] | "isKnown" | "isUnknown";
 
 /** Tests one field. A value that is not known makes it unknown, negated or not, unless the
  *  condition tests `unknownAs` in its place or answers `ifUnknown`. */
@@ -128,7 +132,9 @@ export type DefinedValue =
   | readonly Single[]
   | { readonly secondsAgo: number | OptionValue };
 
-export interface DefinedField extends Omit<FieldCondition, "value" | "unknownAs"> {
+/** A stored condition can name any operator; a definition only one the Engine knows. */
+export interface DefinedField extends Omit<FieldCondition, "operator" | "value" | "unknownAs"> {
+  readonly operator: FieldOperator;
   readonly value?: DefinedValue;
   readonly unknownAs?: Constant;
 }

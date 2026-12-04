@@ -17,11 +17,6 @@ export function knownValue(
   return cell && (cell.state === "known" || cell.state === "stale") ? cell.value : undefined;
 }
 
-export const numberOf = (snapshot: Snapshot, item: ItemId, field: FieldId): number | undefined => {
-  const value = knownValue(snapshot, item, field);
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-};
-
 export const flagOf = (snapshot: Snapshot, item: ItemId, field: FieldId): boolean =>
   knownValue(snapshot, item, field) === true;
 
@@ -43,15 +38,6 @@ export function roleText(
 export function roleFlag(snapshot: Snapshot, item: ItemId, field: FieldId | undefined): boolean {
   return field !== undefined && flagOf(snapshot, item, field);
 }
-
-export const membersOf = (
-  snapshot: Snapshot,
-  item: ItemId,
-  field: FieldId,
-): readonly string[] | undefined => {
-  const value = knownValue(snapshot, item, field);
-  return Array.isArray(value) ? value : undefined;
-};
 
 /** Start of the local day `YYYY-MM-DD`, in ms since the epoch. */
 export function dayStart(day: string, clock: Clock): number | undefined {

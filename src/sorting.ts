@@ -24,44 +24,40 @@ export interface SortContext {
 const ORDER_ONLY = new Set(["manual", "random", "source_order"]);
 const EPOCH: Clock = { now: 0, offsetMinutes: 0 };
 
+function compareMissing(x: Key, y: Key): number {
+  if (x === y) return 0;
+  return x === undefined ? 1 : -1;
+}
+
+const ascending = (x: number | string, y: number | string): number => (x < y ? -1 : x > y ? 1 : 0);
+
 const compareKeys = (x: Key, y: Key): number => {
-  if (x === undefined || y === undefined) return x === y ? 0 : x === undefined ? 1 : -1;
+  if (x === undefined || y === undefined) return compareMissing(x, y);
   if (typeof x === "string" && typeof y === "string") return x.localeCompare(y);
-  return x < y ? -1 : x > y ? 1 : 0;
+  return ascending(x, y);
 };
+
+function plainKey(value: unknown): Key {
+  if (Array.isArray(value)) return value.length;
+  if (typeof value === "boolean") return Number(value);
+  return typeof value === "number" || typeof value === "string" ? value : undefined;
+}
 
 function keyOf(type: FieldType | undefined, value: unknown): Key {
   if (value === undefined) return undefined;
   if (type?.kind === "enum") return type.values.indexOf(String(value));
-  if (Array.isArray(value)) return value.length;
-  if (typeof value === "boolean") return value ? 1 : 0;
-  return typeof value === "number" || typeof value === "string" ? value : undefined;
+  return plainKey(value);
 }
 
-function partCompare(part: SortPart, ctx: SortContext): Compare {
-  const { snapshot: s } = ctx;
-  const sign = part.descending ? -1 : 1;
-  if ("condition" in part) {
-    const clock = ctx.clock ?? EPOCH;
-    const condition = definitionCondition(part.condition, clock);
-    const passes = (item: ItemId) =>
-      condition && evaluate(condition, item, s, clock) === true ? 1 : 0;
-    return (a, b) => sign * (passes(a) - passes(b));
-  }
-  const type = s.fields[part.field];
-  const key = (item: ItemId) => keyOf(type, knownValue(s, item, part.field) ?? part.unknownAs);
+// The items with no value stay last in the direction of the compare.
+function byKey(key: (item: ItemId) => Key, sign: number): Compare {
   return (a, b) => {
     const [x, y] = [key(a), key(b)];
-    // The items with no value stay last in the part's own direction.
-    if (x === undefined || y === undefined) return compareKeys(x, y);
-    return sign * compareKeys(x, y);
+    return x === undefined || y === undefined ? compareKeys(x, y) : sign * compareKeys(x, y);
   };
 }
 
-function definedCompare(key: string, ctx: SortContext): Compare | undefined {
-  const parts = ctx.definitions?.sorts?.[key]?.parts;
-  if (!parts) return undefined;
-  const compares = parts.map((part) => partCompare(part, ctx));
+function inTurn(compares: readonly Compare[]): Compare {
   return (a, b) => {
     for (const compare of compares) {
       const r = compare(a, b);
@@ -71,13 +67,34 @@ function definedCompare(key: string, ctx: SortContext): Compare | undefined {
   };
 }
 
+function conditionCompare(
+  part: Extract<SortPart, { condition: unknown }>,
+  sign: number,
+  ctx: SortContext,
+): Compare {
+  const clock = ctx.clock ?? EPOCH;
+  const condition = definitionCondition(part.condition, clock);
+  const passes = (item: ItemId) =>
+    condition && evaluate(condition, item, ctx.snapshot, clock) === true ? 1 : 0;
+  return (a, b) => sign * (passes(a) - passes(b));
+}
+
+function partCompare(part: SortPart, ctx: SortContext): Compare {
+  const sign = part.descending ? -1 : 1;
+  if ("condition" in part) return conditionCompare(part, sign, ctx);
+  const { snapshot: s } = ctx;
+  const type = s.fields[part.field];
+  return byKey((item) => keyOf(type, knownValue(s, item, part.field) ?? part.unknownAs), sign);
+}
+
+function definedCompare(key: string, ctx: SortContext): Compare | undefined {
+  const parts = ctx.definitions?.sorts?.[key]?.parts;
+  return parts && inTurn(parts.map((part) => partCompare(part, ctx)));
+}
+
 // A field's known values in order, the items without one last in both directions.
 function fieldCompare(type: FieldType, field: string, reversed: boolean, s: Snapshot): Compare {
-  return (a, b) => {
-    const [x, y] = [keyOf(type, knownValue(s, a, field)), keyOf(type, knownValue(s, b, field))];
-    if (x === undefined || y === undefined) return compareKeys(x, y);
-    return (reversed ? -1 : 1) * compareKeys(x, y);
-  };
+  return byKey((item) => keyOf(type, knownValue(s, item, field)), reversed ? -1 : 1);
 }
 
 function providerCompare(order: readonly ItemId[], reversed: boolean): Compare {
@@ -106,15 +123,54 @@ const keysOf = (sort: Sort): string[] =>
 const reverseAt = (sort: Sort, i: number): boolean =>
   Array.isArray(sort.reverse) ? sort.reverse[i] === true : sort.reverse === true;
 
-/** The comparator of one key in a chain; manual, random and `source_order` have none. */
-function comparator(key: string, reversed: boolean, ctx: SortContext): Compare | undefined {
-  if (ORDER_ONLY.has(key)) return undefined;
+const flip =
+  (compare: Compare): Compare =>
+  (a, b) =>
+    -compare(a, b);
+
+function keyCompare(key: string, reversed: boolean, ctx: SortContext): Compare | undefined {
   const defined = definedCompare(key, ctx);
-  if (defined) return reversed ? (a, b) => -defined(a, b) : defined;
+  if (defined) return reversed ? flip(defined) : defined;
   const type = ctx.snapshot.fields[key];
   if (type) return fieldCompare(type, key, reversed, ctx.snapshot);
   const order = ctx.orders?.[key];
   return order ? providerCompare(order, reversed) : undefined;
+}
+
+/** The comparator of one key in a chain; manual, random and `source_order` have none. */
+function comparator(key: string, reversed: boolean, ctx: SortContext): Compare | undefined {
+  return ORDER_ONLY.has(key) ? undefined : keyCompare(key, reversed, ctx);
+}
+
+function sortOrderOnly(
+  ids: readonly ItemId[],
+  key: string,
+  reversed: boolean,
+  ctx: SortContext,
+): ItemId[] {
+  if (key === "random") return seededShuffle(ids, ctx.seed, ctx.viewId);
+  if (key === "source_order") return reversed ? [...ids].reverse() : [...ids];
+  // Alone, the manual key orders by name: the manual order goes over it.
+  return ctx.nameSort ? sortIds(ids, ctx.nameSort, ctx) : [...ids];
+}
+
+// A defined key reversed alone reverses the whole order, its ties included.
+function sortDefined(ids: readonly ItemId[], defined: Compare, reversed: boolean): ItemId[] {
+  const sorted = [...ids].sort(defined);
+  return reversed ? sorted.reverse() : sorted;
+}
+
+function sortByKey(
+  ids: readonly ItemId[],
+  key: string,
+  reversed: boolean,
+  ctx: SortContext,
+): ItemId[] {
+  if (ORDER_ONLY.has(key)) return sortOrderOnly(ids, key, reversed, ctx);
+  const defined = definedCompare(key, ctx);
+  if (defined) return sortDefined(ids, defined, reversed);
+  const compare = comparator(key, reversed, ctx);
+  return compare ? [...ids].sort(compare) : [...ids];
 }
 
 export function sortIds(
@@ -124,30 +180,9 @@ export function sortIds(
 ): ItemId[] {
   const keys = sort ? keysOf(sort) : [];
   if (!sort || keys.length === 0) return [...ids];
-  if (keys.length > 1) {
-    const compares = keys.flatMap((k, i) => comparator(k, reverseAt(sort, i), ctx) ?? []);
-    return [...ids].sort((a, b) => {
-      for (const compare of compares) {
-        const r = compare(a, b);
-        if (r !== 0) return r;
-      }
-      return 0;
-    });
-  }
-  const key = keys[0] as string;
-  const reversed = reverseAt(sort, 0);
-  // Alone, the manual key orders by name: the manual order goes over it.
-  if (key === "manual") return ctx.nameSort ? sortIds(ids, ctx.nameSort, ctx) : [...ids];
-  if (key === "random") return seededShuffle(ids, ctx.seed, ctx.viewId);
-  if (key === "source_order") return reversed ? [...ids].reverse() : [...ids];
-  // A defined key reversed alone reverses the whole order, its ties included.
-  const defined = definedCompare(key, ctx);
-  if (defined) {
-    const sorted = [...ids].sort(defined);
-    return reversed ? sorted.reverse() : sorted;
-  }
-  const compare = comparator(key, reversed, ctx);
-  return compare ? [...ids].sort(compare) : [...ids];
+  if (keys.length === 1) return sortByKey(ids, keys[0] as string, reverseAt(sort, 0), ctx);
+  const compares = keys.flatMap((k, i) => comparator(k, reverseAt(sort, i), ctx) ?? []);
+  return [...ids].sort(inTurn(compares));
 }
 
 /** The manual order over a base order: placed items the source gives, the others, then the rest. */
@@ -157,15 +192,12 @@ export function placeManually(
   hidden?: ReadonlySet<ItemId>,
 ): ItemId[] {
   if (!manualOrder?.length) return [...ids];
+  const seen = new Set(manualOrder);
+  const placed = [...seen].filter((id) => !hidden?.has(id));
   const present = new Set(ids);
-  const seen = new Set<ItemId>();
-  const inSource: ItemId[] = [];
-  const outside: ItemId[] = [];
-  for (const id of manualOrder) {
-    if (seen.has(id)) continue;
-    seen.add(id);
-    if (hidden?.has(id)) continue;
-    (present.has(id) ? inSource : outside).push(id);
-  }
-  return [...inSource, ...ids.filter((id) => !seen.has(id)), ...outside];
+  return [
+    ...placed.filter((id) => present.has(id)),
+    ...ids.filter((id) => !seen.has(id)),
+    ...placed.filter((id) => !present.has(id)),
+  ];
 }

@@ -22,6 +22,7 @@ export type {
   Definitions,
   FieldCondition,
   FieldId,
+  FieldOperator,
   FieldType,
   FieldValue,
   FilterCondition,

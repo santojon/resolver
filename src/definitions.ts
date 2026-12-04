@@ -6,6 +6,7 @@ import type {
   ClockCondition,
   Clock,
   Condition,
+  ConditionGroup,
   DefinedChoice,
   DefinedClock,
   DefinedField,
@@ -14,6 +15,7 @@ import type {
   Definition,
   Definitions,
   FieldCondition,
+  FilterCondition,
   MemberValue,
   OptionValue,
 } from "./types";
@@ -58,32 +60,59 @@ function sameKind(stored: unknown, fallback: unknown): unknown {
   return kindOf(stored) === kindOf(fallback) ? stored : fallback;
 }
 
+// The option's stored value, or its default; a stored value of another kind than the default reads
+// as the default.
+function stored(v: OptionValue, options: Options): Value {
+  const value = options[v.option];
+  if (missing(value)) return v.default === undefined ? UNREADABLE : v.default;
+  return v.default === undefined ? value : sameKind(value, v.default);
+}
+
+function mapped(table: NonNullable<OptionValue["map"]>, value: unknown): Value {
+  const through = (x: unknown) => (Object.hasOwn(table, String(x)) ? table[String(x)] : UNREADABLE);
+  const out = Array.isArray(value) ? value.map(through) : through(value);
+  return out === UNREADABLE || (Array.isArray(out) && out.includes(UNREADABLE)) ? UNREADABLE : out;
+}
+
+function scaled(value: unknown, times: number): Value {
+  const n = Number(value);
+  return !Number.isFinite(n) || typeof value === "boolean" ? UNREADABLE : n * times;
+}
+
 function optionValue(v: OptionValue, options: Options): Value {
-  let value = options[v.option];
-  if (missing(value)) {
-    if (v.default === undefined) return UNREADABLE;
-    value = v.default;
-  } else if (v.default !== undefined) value = sameKind(value, v.default);
-  if (v.map) {
-    const table = v.map;
-    const through = (x: unknown) =>
-      Object.hasOwn(table, String(x)) ? table[String(x)] : UNREADABLE;
-    value = Array.isArray(value) ? value.map(through) : through(value);
-    if (value === UNREADABLE || (Array.isArray(value) && value.includes(UNREADABLE)))
-      return UNREADABLE;
-  }
-  if (v.times !== undefined) {
-    const n = Number(value);
-    if (!Number.isFinite(n) || typeof value === "boolean") return UNREADABLE;
-    value = n * v.times;
-  }
-  return value;
+  const value = stored(v, options);
+  if (value === UNREADABLE) return UNREADABLE;
+  const read = v.map ? mapped(v.map, value) : value;
+  if (read === UNREADABLE || v.times === undefined) return read;
+  return scaled(read, v.times);
 }
 
 // A member property that is missing reads as unreadable too, and its member then fails.
 function memberValue(v: MemberValue, member: unknown): Value {
   const value = isRecord(member) ? member[v.member] : undefined;
   return missing(value) ? UNREADABLE : value;
+}
+
+function definedList(
+  v: readonly unknown[],
+  options: Options,
+  clock: Clock,
+  member: unknown,
+): Value {
+  if (!v.some(isRecord)) return v;
+  const read = v.map((x) => definedValue(x as DefinedValue, options, clock, member));
+  return read.includes(UNREADABLE) ? UNREADABLE : read;
+}
+
+function secondsAgo(
+  v: { readonly secondsAgo: number | OptionValue },
+  options: Options,
+  clock: Clock,
+) {
+  const seconds =
+    typeof v.secondsAgo === "number" ? v.secondsAgo : optionValue(v.secondsAgo, options);
+  if (seconds === UNREADABLE || typeof seconds !== "number") return UNREADABLE;
+  return (Math.floor(clock.now / 1000) - Math.floor(seconds)) * 1000;
 }
 
 function definedValue(
@@ -93,37 +122,40 @@ function definedValue(
   member?: unknown,
 ): Value {
   if (v === undefined || typeof v !== "object") return v;
-  if (isList(v)) {
-    if (!v.some(isRecord)) return v;
-    const read = v.map((x) => definedValue(x as DefinedValue, options, clock, member));
-    return read.includes(UNREADABLE) ? UNREADABLE : read;
-  }
+  if (isList(v)) return definedList(v, options, clock, member);
   if (isOption(v)) return optionValue(v, options);
   if (isMember(v)) return memberValue(v, member);
-  const seconds =
-    typeof v.secondsAgo === "number" ? v.secondsAgo : optionValue(v.secondsAgo, options);
-  if (seconds === UNREADABLE || typeof seconds !== "number") return UNREADABLE;
-  return (Math.floor(clock.now / 1000) - Math.floor(seconds)) * 1000;
+  return secondsAgo(v, options, clock);
+}
+
+// A condition on a list operator takes a single value as a list of one.
+function listed(operator: string, value: unknown): unknown {
+  return LISTS.has(operator) && !missing(value) && !Array.isArray(value) ? [value] : value;
+}
+
+// A pattern that does not compile reads as empty.
+function checked(operator: string, value: unknown): unknown {
+  if (operator !== "matches" || typeof value !== "string") return value;
+  try {
+    new RegExp(value);
+    return value;
+  } catch {
+    return "";
+  }
+}
+
+function only<K extends string, V>(key: K, value: V | undefined): { [P in K]?: V } {
+  return value === undefined ? {} : ({ [key]: value } as { [P in K]?: V });
 }
 
 function fieldOf(d: DefinedField, value: Value, ctx: Context): Read {
   if (value === UNREADABLE) return undefined;
-  let read = value;
-  if (LISTS.has(d.operator) && !missing(read) && !Array.isArray(read)) read = [read];
-  if (d.operator === "matches" && typeof read === "string") {
-    try {
-      new RegExp(read);
-    } catch {
-      read = "";
-    }
-  }
+  const read = checked(d.operator, listed(d.operator, value));
   const { value: _value, unknownAs, ifUnknown, ...rest } = d;
-  const out: FieldCondition = {
-    ...rest,
-    ...(read === undefined ? {} : { value: read }),
-    ...(ctx.joined || unknownAs === undefined ? {} : { unknownAs }),
-    ...(ctx.joined || ifUnknown === undefined ? {} : { ifUnknown }),
-  };
+  const unknowns = ctx.joined
+    ? {}
+    : { ...only("unknownAs", unknownAs), ...only("ifUnknown", ifUnknown) };
+  const out: FieldCondition = { ...rest, ...only("value", read), ...unknowns };
   return out;
 }
 
@@ -149,21 +181,18 @@ function negated(read: Read, negate: boolean | undefined): Read {
   return { ...read, negate: !read.negate } as Condition;
 }
 
+function membersOf(listed: DefinedGroup["conditions"], options: Options, ctx: Context): Read[] {
+  if (isList(listed)) return listed.map((x) => build(x as Definition, options, ctx));
+  const stored = options[listed.option];
+  const values = Array.isArray(stored) ? stored : [];
+  if ("each" in listed) return values.map((member) => memberOf(listed.each, member, ctx));
+  return values
+    .filter((x): x is Condition => !!x && typeof x === "object")
+    .map((x) => expandIn(x, { ...ctx, depth: ctx.depth + 1 }));
+}
+
 function groupOf(d: DefinedGroup, options: Options, ctx: Context): Read {
-  let members: Read[];
-  const listed = d.conditions;
-  if (isList(listed)) members = listed.map((x) => build(x as Definition, options, ctx));
-  else if ("each" in listed) {
-    const stored = options[listed.option];
-    members = (Array.isArray(stored) ? stored : []).map((member) =>
-      memberOf(listed.each, member, ctx),
-    );
-  } else {
-    const stored = options[listed.option];
-    members = (Array.isArray(stored) ? stored : [])
-      .filter((x): x is Condition => !!x && typeof x === "object")
-      .map((x) => expandIn(x, { ...ctx, depth: ctx.depth + 1 }));
-  }
+  const members = membersOf(d.conditions, options, ctx);
   if (members.includes(undefined)) return undefined;
   if (d.match === "weighted")
     return weightedOf(d, members as (Condition | boolean)[], options, ctx);
@@ -174,47 +203,62 @@ function groupOf(d: DefinedGroup, options: Options, ctx: Context): Read {
   return negated({ match: d.match, conditions: trees }, d.negate);
 }
 
-// A member that always passes adds its weight to what the others must reach; one that always
+function storedWeights(d: DefinedGroup, options: Options): unknown {
+  const { weights } = d;
+  if (!weights || Array.isArray(weights)) return weights;
+  return options[(weights as { option: string }).option];
+}
+
+function weightAt(listed: unknown, i: number): number {
+  const w = Array.isArray(listed) ? Number(listed[i] ?? 1) : 1;
+  return Number.isFinite(w) ? w : 1;
+}
+
+const thresholdOf = (stated: unknown): number =>
+  typeof stated === "number" && Number.isFinite(stated) ? stated : 1;
+
+// A member that always passes lowers what the others must reach by its weight; one that always
 // fails drops out.
+function pending(members: (Condition | boolean)[], listed: unknown, threshold: number) {
+  const conditions: Condition[] = [];
+  const weights: number[] = [];
+  let needed = threshold;
+  members.forEach((m, i) => {
+    if (m === true) needed -= weightAt(listed, i);
+    else if (m !== false) {
+      conditions.push(m);
+      weights.push(weightAt(listed, i));
+    }
+  });
+  return { conditions, weights, threshold: needed };
+}
+
 function weightedOf(
   d: DefinedGroup,
   members: (Condition | boolean)[],
   options: Options,
   ctx: Context,
 ): Read {
-  const listed = Array.isArray(d.weights)
-    ? d.weights
-    : d.weights
-      ? options[(d.weights as { option: string }).option]
-      : undefined;
-  const weightAt = (i: number) => {
-    const w = Array.isArray(listed) ? Number(listed[i] ?? 1) : 1;
-    return Number.isFinite(w) ? w : 1;
-  };
   const stated = definedValue(d.threshold, options, ctx.clock);
   if (stated === UNREADABLE) return undefined;
-  let threshold = typeof stated === "number" && Number.isFinite(stated) ? stated : 1;
-  const conditions: Condition[] = [];
-  const weights: number[] = [];
-  members.forEach((m, i) => {
-    if (m === true) threshold -= weightAt(i);
-    else if (m !== false) {
-      conditions.push(m);
-      weights.push(weightAt(i));
-    }
-  });
-  if (conditions.length === 0) return negated(threshold <= 0, d.negate);
-  return negated({ match: "weighted", conditions, weights, threshold }, d.negate);
+  const left = pending(members, storedWeights(d, options), thresholdOf(stated));
+  if (left.conditions.length === 0) return negated(left.threshold <= 0, d.negate);
+  return negated({ match: "weighted", ...left }, d.negate);
+}
+
+function named(d: DefinedChoice, value: unknown): Definition | undefined {
+  if (missing(value) || typeof value === "object" || !d.cases) return undefined;
+  return Object.hasOwn(d.cases, String(value)) ? d.cases[String(value)] : undefined;
+}
+
+function otherwise(d: DefinedChoice, value: unknown): Definition | undefined {
+  if (missing(value)) return d.ifMissing;
+  return empty(value) ? d.ifEmpty : undefined;
 }
 
 function choiceOf(d: DefinedChoice, options: Options, ctx: Context): Read {
   const value = options[d.option];
-  const named =
-    !missing(value) && typeof value !== "object" && d.cases && Object.hasOwn(d.cases, String(value))
-      ? d.cases[String(value)]
-      : undefined;
-  const branch =
-    named ?? (missing(value) ? d.ifMissing : empty(value) ? d.ifEmpty : undefined) ?? d.otherwise;
+  const branch = named(d, value) ?? otherwise(d, value) ?? d.otherwise;
   return branch ? build(branch, options, ctx) : true;
 }
 
@@ -227,18 +271,23 @@ function build(d: Definition, options: Options, ctx: Context): Read {
   return choiceOf(d, options, next);
 }
 
-function expandIn(c: Condition, ctx: Context): Condition | boolean {
-  if (ctx.depth > MAX_DEPTH) return c;
-  if (isGroup(c)) {
-    const next = { ...ctx, depth: ctx.depth + 1 };
-    return { ...c, conditions: c.conditions.map((x) => asTree(expandIn(x, next))) };
-  }
-  if (!isFilter(c)) return c;
+function expandGroup(c: ConditionGroup, ctx: Context): Condition {
+  const next = { ...ctx, depth: ctx.depth + 1 };
+  return { ...c, conditions: c.conditions.map((x) => asTree(expandIn(x, next))) };
+}
+
+function expandFilter(c: FilterCondition, ctx: Context): Condition | boolean {
   const definition = ctx.definitions.filters?.[c.filter];
   if (!definition || (ctx.joined && !definition.joined)) return c;
   const read = negated(build(definition.condition, c.options ?? {}, ctx), c.negate);
   // A stored option the definition cannot read leaves the condition as stored: an orphan.
   return read === undefined ? c : read;
+}
+
+function expandIn(c: Condition, ctx: Context): Condition | boolean {
+  if (ctx.depth > MAX_DEPTH) return c;
+  if (isGroup(c)) return expandGroup(c, ctx);
+  return isFilter(c) ? expandFilter(c, ctx) : c;
 }
 
 const asTree = (read: Condition | boolean): Condition =>

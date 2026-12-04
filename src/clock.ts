@@ -22,30 +22,42 @@ function partOf(c: ClockCondition, clock: Clock): number | string {
   }
 }
 
-// An hour range runs up to its last hour and a day range through it; both pass midnight or the new
+// A range runs up to its last value, or through it when `closed`, and passes midnight or the new
 // year when the last comes first.
+function inRange<T extends number | string>(at: T, first: T, last: T, closed: boolean): boolean {
+  const before = closed ? at <= last : at < last;
+  return first <= last ? at >= first && before : at >= first || before;
+}
+
+function withinDays(first: unknown, last: unknown, at: unknown): Truth {
+  if (typeof first !== "string" || typeof last !== "string" || typeof at !== "string") {
+    return undefined;
+  }
+  return inRange(at, first, last, true);
+}
+
+function withinHours(first: unknown, last: unknown, at: unknown): Truth {
+  if (!isWhole(first) || !isWhole(last) || typeof at !== "number") return undefined;
+  return first === last || inRange(at, first, last, false);
+}
+
+// An hour range runs up to its last hour and a day range through it.
 function within(c: ClockCondition, at: number | string): Truth {
   const range = c.value;
   if (!Array.isArray(range) || range.length !== 2) return undefined;
   const [first, last] = range;
-  if (c.clock === "day") {
-    if (typeof first !== "string" || typeof last !== "string" || typeof at !== "string")
-      return undefined;
-    return first <= last ? at >= first && at <= last : at >= first || at <= last;
-  }
-  if (!isWhole(first) || !isWhole(last) || typeof at !== "number") return undefined;
-  if (first === last) return true;
-  return first < last ? at >= first && at < last : at >= first || at < last;
+  return c.clock === "day" ? withinDays(first, last, at) : withinHours(first, last, at);
+}
+
+function holds(c: ClockCondition, at: number | string): Truth {
+  if (c.operator === "within") return within(c, at);
+  if (c.operator === "isAnyOf") return Array.isArray(c.value) ? c.value.includes(at) : undefined;
+  return undefined;
 }
 
 export function evaluateClock(c: ClockCondition, clock: Clock): Truth {
-  const at = partOf(c, clock);
-  let truth: Truth;
-  if (c.operator === "within") truth = within(c, at);
-  else if (c.operator === "isAnyOf")
-    truth = Array.isArray(c.value) ? c.value.includes(at) : undefined;
-  if (truth === undefined) return undefined;
-  return c.negate ? !truth : truth;
+  const truth = holds(c, partOf(c, clock));
+  return truth === undefined || !c.negate ? truth : !truth;
 }
 
 /** The start of the local hour that holds `now`. */

@@ -36,8 +36,9 @@
     "format": "biome format --write",
     "format:check": "biome format",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "check:pack": "publint && attw --pack .",
-    "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm run test"
+    "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm run test:coverage"
   },
   "keywords": [
     "collection",
@@ -65,6 +66,7 @@
     "@biomejs/biome": "~2.6.7",
     "@types/node": "^26.6.6",
     "@typescript/native": "npm:typescript@^7.0.2",
+    "@vitest/coverage-v8": "^5.1.0",
     "publint": "^0.3.25",
     "tsdown": "^0.23.7",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
