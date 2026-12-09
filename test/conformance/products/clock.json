@@ -1,0 +1,125 @@
+{
+  "format": 1,
+  "clock": {
+    "now": 1798756200000,
+    "offsetMinutes": 120
+  },
+  "cases": [
+    {
+      "name": "the first hour of a local day is zero",
+      "evaluate": {
+        "clock": "hour",
+        "operator": "isAnyOf",
+        "value": [0]
+      },
+      "expect": {
+        "true": [31, 21, 22, 32, 24, 33, 26, 34, 27, 28, 35, 29, 36, 37, 38, 39],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "the new year arrives with the local midnight",
+      "evaluate": {
+        "clock": "month",
+        "operator": "isAnyOf",
+        "value": [1]
+      },
+      "expect": {
+        "true": [31, 21, 22, 32, 24, 33, 26, 34, 27, 28, 35, 29, 36, 37, 38, 39],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of days past the new year holds the first of January",
+      "evaluate": {
+        "clock": "day",
+        "operator": "within",
+        "value": ["12-20", "01-05"]
+      },
+      "expect": {
+        "true": [31, 21, 22, 32, 24, 33, 26, 34, 27, 28, 35, 29, 36, 37, 38, 39],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of weekdays past Saturday holds Friday",
+      "evaluate": {
+        "clock": "weekday",
+        "operator": "within",
+        "value": [5, 1]
+      },
+      "expect": {
+        "true": [31, 21, 22, 32, 24, 33, 26, 34, 27, 28, 35, 29, 36, 37, 38, 39],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a negated range of hours fails inside it",
+      "evaluate": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [22, 6],
+        "negate": true
+      },
+      "expect": {
+        "true": [],
+        "false": [31, 21, 22, 32, 24, 33, 26, 34, 27, 28, 35, 29, 36, 37, 38, 39],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of hours past midnight ends at the start of its last hour",
+      "nextChange": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [22, 6]
+      },
+      "item": 21,
+      "expect": 1798776000000
+    },
+    {
+      "name": "a condition a field fails does not change with the hour",
+      "nextChange": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "stock",
+            "operator": "greaterThan",
+            "value": 0
+          },
+          {
+            "clock": "hour",
+            "operator": "within",
+            "value": [22, 6]
+          }
+        ]
+      },
+      "item": 22,
+      "expect": null
+    },
+    {
+      "name": "a month that ends weeks away gives no change",
+      "nextChange": {
+        "clock": "month",
+        "operator": "isAnyOf",
+        "value": [1]
+      },
+      "item": 21,
+      "expect": null
+    },
+    {
+      "name": "the offset is kept over the whole span",
+      "nextChange": {
+        "clock": "hour",
+        "operator": "isAnyOf",
+        "value": [0]
+      },
+      "item": 21,
+      "expect": 1798758000000
+    }
+  ]
+}

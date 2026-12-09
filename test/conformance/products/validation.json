@@ -1,0 +1,682 @@
+{
+  "format": 1,
+  "families": {
+    "inventory": {
+      "membership": "library"
+    }
+  },
+  "clock": {
+    "now": 1798756200000,
+    "offsetMinutes": 120
+  },
+  "definitions": {
+    "filters": {
+      "priced": {
+        "condition": {
+          "field": "price",
+          "operator": "lessThan",
+          "value": {
+            "option": "max"
+          }
+        }
+      },
+      "unlisted": {
+        "condition": {
+          "field": "launched",
+          "operator": "isUnknown"
+        }
+      },
+      "fits": {
+        "joined": true,
+        "condition": {
+          "field": "sizes",
+          "operator": "has",
+          "value": {
+            "option": "size",
+            "default": "38"
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a sound request finds nothing",
+      "validate": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "joinedFilter": {
+            "filter": "fits"
+          },
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "featured",
+                "family": "inventory",
+                "items": [31, 21]
+              },
+              "sort": {
+                "keys": "price"
+              }
+            }
+          ]
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1,
+        "sort": {
+          "keys": "stock"
+        },
+        "dedupeByName": true
+      },
+      "expect": []
+    },
+    {
+      "name": "a clock condition reports an operator it lacks and values its part never takes",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "match": "all",
+            "conditions": [
+              {
+                "clock": "hour",
+                "operator": "equals",
+                "value": 9
+              },
+              {
+                "clock": "hour",
+                "operator": "isAnyOf",
+                "value": [24, 9]
+              },
+              {
+                "clock": "day",
+                "operator": "isAnyOf",
+                "value": ["13-01"]
+              }
+            ]
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "operator.notOffered",
+          "severity": "error",
+          "path": ["source", "condition", "conditions", 0, "operator"],
+          "expected": ["isAnyOf", "within"],
+          "found": "equals"
+        },
+        {
+          "code": "clock.outOfRange",
+          "severity": "warning",
+          "path": ["source", "condition", "conditions", 1, "value", 0],
+          "found": 24
+        },
+        {
+          "code": "clock.outOfRange",
+          "severity": "warning",
+          "path": ["source", "condition", "conditions", 2, "value", 0],
+          "found": "13-01"
+        }
+      ]
+    },
+    {
+      "name": "a clock range that is no pair names the pair it wants",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "match": "any",
+            "conditions": [
+              {
+                "clock": "day",
+                "operator": "within",
+                "value": [1, 2]
+              },
+              {
+                "clock": "hour",
+                "operator": "within",
+                "value": [9]
+              }
+            ]
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "value.unfit",
+          "severity": "error",
+          "path": ["source", "condition", "conditions", 0, "value"],
+          "expected": "textPair",
+          "found": "list"
+        },
+        {
+          "code": "value.unfit",
+          "severity": "error",
+          "path": ["source", "condition", "conditions", 1, "value"],
+          "expected": "numberPair",
+          "found": "list"
+        }
+      ]
+    },
+    {
+      "name": "an empty group and a match none of the four are warnings",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "match": "all",
+            "conditions": [
+              {
+                "match": "any",
+                "conditions": []
+              },
+              {
+                "match": "some",
+                "conditions": [
+                  {
+                    "field": "stock",
+                    "operator": "isKnown"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "group.empty",
+          "severity": "warning",
+          "path": ["source", "condition", "conditions", 0]
+        },
+        {
+          "code": "group.match",
+          "severity": "warning",
+          "path": ["source", "condition", "conditions", 1, "match"],
+          "expected": ["all", "any", "weighted", "count"],
+          "found": "some"
+        }
+      ]
+    },
+    {
+      "name": "weights and a threshold that cannot be read are warnings",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "match": "weighted",
+            "conditions": [
+              {
+                "field": "stock",
+                "operator": "isKnown"
+              }
+            ],
+            "weights": "1",
+            "threshold": "high"
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "group.weights",
+          "severity": "warning",
+          "path": ["source", "condition", "weights"]
+        },
+        {
+          "code": "group.threshold",
+          "severity": "warning",
+          "path": ["source", "condition", "threshold"],
+          "found": "text"
+        }
+      ]
+    },
+    {
+      "name": "count bounds that are no whole number or that no count meets are reported",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "match": "all",
+            "conditions": [
+              {
+                "match": "count",
+                "conditions": [
+                  {
+                    "field": "stock",
+                    "operator": "isKnown"
+                  }
+                ],
+                "atLeast": 1.5
+              },
+              {
+                "match": "count",
+                "conditions": [
+                  {
+                    "field": "stock",
+                    "operator": "isKnown"
+                  },
+                  {
+                    "field": "price",
+                    "operator": "isKnown"
+                  }
+                ],
+                "atLeast": 2,
+                "atMost": 1
+              }
+            ]
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "count.bound.invalid",
+          "severity": "error",
+          "path": ["source", "condition", "conditions", 0, "atLeast"],
+          "found": 1.5
+        },
+        {
+          "code": "count.unreachable",
+          "severity": "warning",
+          "path": ["source", "condition", "conditions", 1]
+        }
+      ]
+    },
+    {
+      "name": "a condition past thirty-two groups is too deep and nothing below it is checked",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "match": "all",
+            "conditions": [
+              {
+                "match": "all",
+                "conditions": [
+                  {
+                    "match": "all",
+                    "conditions": [
+                      {
+                        "match": "all",
+                        "conditions": [
+                          {
+                            "match": "all",
+                            "conditions": [
+                              {
+                                "match": "all",
+                                "conditions": [
+                                  {
+                                    "match": "all",
+                                    "conditions": [
+                                      {
+                                        "match": "all",
+                                        "conditions": [
+                                          {
+                                            "match": "all",
+                                            "conditions": [
+                                              {
+                                                "match": "all",
+                                                "conditions": [
+                                                  {
+                                                    "match": "all",
+                                                    "conditions": [
+                                                      {
+                                                        "match": "all",
+                                                        "conditions": [
+                                                          {
+                                                            "match": "all",
+                                                            "conditions": [
+                                                              {
+                                                                "match": "all",
+                                                                "conditions": [
+                                                                  {
+                                                                    "match": "all",
+                                                                    "conditions": [
+                                                                      {
+                                                                        "match": "all",
+                                                                        "conditions": [
+                                                                          {
+                                                                            "match": "all",
+                                                                            "conditions": [
+                                                                              {
+                                                                                "match": "all",
+                                                                                "conditions": [
+                                                                                  {
+                                                                                    "match": "all",
+                                                                                    "conditions": [
+                                                                                      {
+                                                                                        "match": "all",
+                                                                                        "conditions": [
+                                                                                          {
+                                                                                            "match": "all",
+                                                                                            "conditions": [
+                                                                                              {
+                                                                                                "match": "all",
+                                                                                                "conditions": [
+                                                                                                  {
+                                                                                                    "match": "all",
+                                                                                                    "conditions": [
+                                                                                                      {
+                                                                                                        "match": "all",
+                                                                                                        "conditions": [
+                                                                                                          {
+                                                                                                            "match": "all",
+                                                                                                            "conditions": [
+                                                                                                              {
+                                                                                                                "match": "all",
+                                                                                                                "conditions": [
+                                                                                                                  {
+                                                                                                                    "match": "all",
+                                                                                                                    "conditions": [
+                                                                                                                      {
+                                                                                                                        "match": "all",
+                                                                                                                        "conditions": [
+                                                                                                                          {
+                                                                                                                            "match": "all",
+                                                                                                                            "conditions": [
+                                                                                                                              {
+                                                                                                                                "match": "all",
+                                                                                                                                "conditions": [
+                                                                                                                                  {
+                                                                                                                                    "match": "all",
+                                                                                                                                    "conditions": [
+                                                                                                                                      {
+                                                                                                                                        "match": "all",
+                                                                                                                                        "conditions": [
+                                                                                                                                          {
+                                                                                                                                            "match": "all",
+                                                                                                                                            "conditions": [
+                                                                                                                                              {
+                                                                                                                                                "field": "launched",
+                                                                                                                                                "operator": "isKnown"
+                                                                                                                                              }
+                                                                                                                                            ]
+                                                                                                                                          }
+                                                                                                                                        ]
+                                                                                                                                      }
+                                                                                                                                    ]
+                                                                                                                                  }
+                                                                                                                                ]
+                                                                                                                              }
+                                                                                                                            ]
+                                                                                                                          }
+                                                                                                                        ]
+                                                                                                                      }
+                                                                                                                    ]
+                                                                                                                  }
+                                                                                                                ]
+                                                                                                              }
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        ]
+                                                                                                      }
+                                                                                                    ]
+                                                                                                  }
+                                                                                                ]
+                                                                                              }
+                                                                                            ]
+                                                                                          }
+                                                                                        ]
+                                                                                      }
+                                                                                    ]
+                                                                                  }
+                                                                                ]
+                                                                              }
+                                                                            ]
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                ]
+                                                              }
+                                                            ]
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "condition.depth",
+          "severity": "error",
+          "path": [
+            "source",
+            "condition",
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "conditions",
+            0
+          ],
+          "expected": 32
+        }
+      ]
+    },
+    {
+      "name": "a filter type off a joined filter must be marked joined",
+      "validate": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "joinedFilter": {
+            "filter": "priced",
+            "options": {
+              "max": 50
+            }
+          },
+          "children": [
+            {
+              "source": {
+                "kind": "filter"
+              }
+            }
+          ]
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "filter.notJoined",
+          "severity": "error",
+          "path": ["source", "joinedFilter", "filter"],
+          "found": "priced"
+        }
+      ]
+    },
+    {
+      "name": "a reading that stops at a missing option is unreadable at that option",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "filter": "priced"
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "filter.unreadable",
+          "severity": "error",
+          "path": ["source", "condition", "options", "max"]
+        }
+      ]
+    },
+    {
+      "name": "a reading is checked at the stored filter condition",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "filter": "unlisted"
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "field.undeclared",
+          "severity": "error",
+          "path": ["source", "condition"],
+          "found": "launched"
+        }
+      ]
+    },
+    {
+      "name": "an order-only key inside a chain is a warning",
+      "validate": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1,
+        "sort": {
+          "keys": ["stock", "random"]
+        }
+      },
+      "expect": [
+        {
+          "code": "sort.chain.orderOnly",
+          "severity": "warning",
+          "path": ["sort", "keys", 1],
+          "found": "random"
+        }
+      ]
+    },
+    {
+      "name": "an empty composite and a limit that gives nothing are warnings",
+      "validate": {
+        "source": {
+          "kind": "composite",
+          "combine": "intersection",
+          "children": []
+        },
+        "limit": -1,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "limit.nothing",
+          "severity": "warning",
+          "path": ["limit"],
+          "found": -1
+        },
+        {
+          "code": "composite.empty",
+          "severity": "warning",
+          "path": ["source"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1266 @@
+{
+  "format": 1,
+  "families": {
+    "catalog": {
+      "membership": "library"
+    },
+    "donated": {
+      "dedupe": "added"
+    },
+    "lending": {
+      "slack": {
+        "ofLimit": 0.5,
+        "atLeast": 10
+      }
+    },
+    "recommended": {
+      "order": "givenIfManual"
+    },
+    "section": {
+      "membership": "libraryIfFiltered",
+      "hidden": "leaveOutUnlessAsked",
+      "condition": "skip",
+      "dedupe": "added"
+    },
+    "series": {
+      "membership": "libraryIfFiltered",
+      "hidden": "leaveOutUnlessAsked",
+      "condition": "skip",
+      "dedupe": "added",
+      "total": "counted"
+    }
+  },
+  "clock": {
+    "now": 1792065600000,
+    "offsetMinutes": 0
+  },
+  "cases": [
+    {
+      "name": "a filter gives the items that pass, with their number as its total",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 1, 14, 10],
+        "total": 4,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a filter without a condition gives every item",
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "total": 10,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a filter's own sort takes the reverse flag of the sort it is given",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          "sort": {
+            "keys": "pages"
+          }
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "title",
+          "reverse": true
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 14, 10, 1],
+        "total": 4,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a filter's own reverse flag wins over the one it is given",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          "sort": {
+            "keys": "pages",
+            "reverse": false
+          }
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "title",
+          "reverse": true
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [10, 14, 12, 1],
+        "total": 4,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a filter without a sort of its own takes the one it is given",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          }
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "title"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [1, 10, 12, 14],
+        "total": 4,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a filter without any sort orders by the name sort",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          }
+        },
+        "limit": 20,
+        "nameSort": {
+          "keys": "title",
+          "reverse": true
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [14, 12, 10, 1],
+        "total": 4,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a filter counts its total before the limit",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          }
+        },
+        "limit": 2,
+        "sort": {
+          "keys": "title"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [1, 10],
+        "total": 4,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a provided source gives each item once, in the provider's order",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "items": [7, 3, 7, 12, 3]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [7, 3, 12],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a provided source that failed gives no item and its state",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "items": [7, 3],
+          "state": "error"
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "error"
+      }
+    },
+    {
+      "name": "a provided source that is offline gives no item and its state",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "feed",
+          "family": "lending",
+          "items": [7, 3],
+          "state": "offline"
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "offline"
+      }
+    },
+    {
+      "name": "a series leaves hidden items out, filters, sorts and counts",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "club",
+          "family": "series",
+          "items": [9, 14, 8, 3, 7, 12],
+          "childFilter": {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          }
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "pages"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [3, 14, 7],
+        "total": 3,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a section leaves hidden items out and reports no total",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "shelf",
+          "family": "section",
+          "items": [9, 14, 8, 3]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [14, 3],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a series that keeps hidden items gives them",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "club",
+          "family": "series",
+          "items": [9, 14, 8, 3],
+          "keepsHidden": true
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [9, 14, 8, 3],
+        "total": 4,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a child filter on the hidden field keeps the hidden items it asks for",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "club",
+          "family": "series",
+          "items": [9, 14, 8, 3],
+          "childFilter": {
+            "field": "archived",
+            "operator": "equals",
+            "value": true
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [9, 8],
+        "total": 2,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a child filter asks for hidden items whatever the weight of its condition",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "club",
+          "family": "series",
+          "items": [9, 14, 8, 3],
+          "childFilter": {
+            "match": "weighted",
+            "conditions": [
+              {
+                "field": "archived",
+                "operator": "equals",
+                "value": true
+              },
+              {
+                "field": "pages",
+                "operator": "lessThan",
+                "value": 600
+              }
+            ],
+            "weights": [0, 1]
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [9, 14, 3],
+        "total": 3,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a child filter asks for hidden items from inside a negated group",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "club",
+          "family": "series",
+          "items": [9, 14, 8, 3],
+          "childFilter": {
+            "match": "any",
+            "conditions": [
+              {
+                "match": "all",
+                "conditions": [
+                  {
+                    "field": "archived",
+                    "operator": "equals",
+                    "value": true
+                  }
+                ],
+                "negate": true
+              },
+              {
+                "field": "pages",
+                "operator": "greaterThan",
+                "value": 500
+              }
+            ]
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [9, 3],
+        "total": 2,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a child filter asks for hidden items through a condition 32 groups deep",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "club",
+          "family": "series",
+          "items": [9, 14, 8, 3],
+          "childFilter": {
+            "match": "all",
+            "conditions": [
+              {
+                "match": "all",
+                "conditions": [
+                  {
+                    "match": "all",
+                    "conditions": [
+                      {
+                        "match": "all",
+                        "conditions": [
+                          {
+                            "match": "all",
+                            "conditions": [
+                              {
+                                "match": "all",
+                                "conditions": [
+                                  {
+                                    "match": "all",
+                                    "conditions": [
+                                      {
+                                        "match": "all",
+                                        "conditions": [
+                                          {
+                                            "match": "all",
+                                            "conditions": [
+                                              {
+                                                "match": "all",
+                                                "conditions": [
+                                                  {
+                                                    "match": "all",
+                                                    "conditions": [
+                                                      {
+                                                        "match": "all",
+                                                        "conditions": [
+                                                          {
+                                                            "match": "all",
+                                                            "conditions": [
+                                                              {
+                                                                "match": "all",
+                                                                "conditions": [
+                                                                  {
+                                                                    "match": "all",
+                                                                    "conditions": [
+                                                                      {
+                                                                        "match": "all",
+                                                                        "conditions": [
+                                                                          {
+                                                                            "match": "all",
+                                                                            "conditions": [
+                                                                              {
+                                                                                "match": "all",
+                                                                                "conditions": [
+                                                                                  {
+                                                                                    "match": "all",
+                                                                                    "conditions": [
+                                                                                      {
+                                                                                        "match": "all",
+                                                                                        "conditions": [
+                                                                                          {
+                                                                                            "match": "all",
+                                                                                            "conditions": [
+                                                                                              {
+                                                                                                "match": "all",
+                                                                                                "conditions": [
+                                                                                                  {
+                                                                                                    "match": "all",
+                                                                                                    "conditions": [
+                                                                                                      {
+                                                                                                        "match": "all",
+                                                                                                        "conditions": [
+                                                                                                          {
+                                                                                                            "match": "all",
+                                                                                                            "conditions": [
+                                                                                                              {
+                                                                                                                "match": "all",
+                                                                                                                "conditions": [
+                                                                                                                  {
+                                                                                                                    "match": "all",
+                                                                                                                    "conditions": [
+                                                                                                                      {
+                                                                                                                        "match": "all",
+                                                                                                                        "conditions": [
+                                                                                                                          {
+                                                                                                                            "match": "all",
+                                                                                                                            "conditions": [
+                                                                                                                              {
+                                                                                                                                "match": "all",
+                                                                                                                                "conditions": [
+                                                                                                                                  {
+                                                                                                                                    "match": "all",
+                                                                                                                                    "conditions": [
+                                                                                                                                      {
+                                                                                                                                        "match": "all",
+                                                                                                                                        "conditions": [
+                                                                                                                                          {
+                                                                                                                                            "field": "archived",
+                                                                                                                                            "operator": "equals",
+                                                                                                                                            "value": true
+                                                                                                                                          }
+                                                                                                                                        ]
+                                                                                                                                      }
+                                                                                                                                    ]
+                                                                                                                                  }
+                                                                                                                                ]
+                                                                                                                              }
+                                                                                                                            ]
+                                                                                                                          }
+                                                                                                                        ]
+                                                                                                                      }
+                                                                                                                    ]
+                                                                                                                  }
+                                                                                                                ]
+                                                                                                              }
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        ]
+                                                                                                      }
+                                                                                                    ]
+                                                                                                  }
+                                                                                                ]
+                                                                                              }
+                                                                                            ]
+                                                                                          }
+                                                                                        ]
+                                                                                      }
+                                                                                    ]
+                                                                                  }
+                                                                                ]
+                                                                              }
+                                                                            ]
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                ]
+                                                              }
+                                                            ]
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [9, 8],
+        "total": 2,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a child filter does not ask through a condition more than 32 groups deep",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "club",
+          "family": "series",
+          "items": [9, 14, 8, 3],
+          "childFilter": {
+            "match": "any",
+            "conditions": [
+              {
+                "match": "all",
+                "conditions": [
+                  {
+                    "match": "all",
+                    "conditions": [
+                      {
+                        "match": "all",
+                        "conditions": [
+                          {
+                            "match": "all",
+                            "conditions": [
+                              {
+                                "match": "all",
+                                "conditions": [
+                                  {
+                                    "match": "all",
+                                    "conditions": [
+                                      {
+                                        "match": "all",
+                                        "conditions": [
+                                          {
+                                            "match": "all",
+                                            "conditions": [
+                                              {
+                                                "match": "all",
+                                                "conditions": [
+                                                  {
+                                                    "match": "all",
+                                                    "conditions": [
+                                                      {
+                                                        "match": "all",
+                                                        "conditions": [
+                                                          {
+                                                            "match": "all",
+                                                            "conditions": [
+                                                              {
+                                                                "match": "all",
+                                                                "conditions": [
+                                                                  {
+                                                                    "match": "all",
+                                                                    "conditions": [
+                                                                      {
+                                                                        "match": "all",
+                                                                        "conditions": [
+                                                                          {
+                                                                            "match": "all",
+                                                                            "conditions": [
+                                                                              {
+                                                                                "match": "all",
+                                                                                "conditions": [
+                                                                                  {
+                                                                                    "match": "all",
+                                                                                    "conditions": [
+                                                                                      {
+                                                                                        "match": "all",
+                                                                                        "conditions": [
+                                                                                          {
+                                                                                            "match": "all",
+                                                                                            "conditions": [
+                                                                                              {
+                                                                                                "match": "all",
+                                                                                                "conditions": [
+                                                                                                  {
+                                                                                                    "match": "all",
+                                                                                                    "conditions": [
+                                                                                                      {
+                                                                                                        "match": "all",
+                                                                                                        "conditions": [
+                                                                                                          {
+                                                                                                            "match": "all",
+                                                                                                            "conditions": [
+                                                                                                              {
+                                                                                                                "match": "all",
+                                                                                                                "conditions": [
+                                                                                                                  {
+                                                                                                                    "match": "all",
+                                                                                                                    "conditions": [
+                                                                                                                      {
+                                                                                                                        "match": "all",
+                                                                                                                        "conditions": [
+                                                                                                                          {
+                                                                                                                            "match": "all",
+                                                                                                                            "conditions": [
+                                                                                                                              {
+                                                                                                                                "match": "all",
+                                                                                                                                "conditions": [
+                                                                                                                                  {
+                                                                                                                                    "match": "all",
+                                                                                                                                    "conditions": [
+                                                                                                                                      {
+                                                                                                                                        "match": "all",
+                                                                                                                                        "conditions": [
+                                                                                                                                          {
+                                                                                                                                            "match": "all",
+                                                                                                                                            "conditions": [
+                                                                                                                                              {
+                                                                                                                                                "field": "archived",
+                                                                                                                                                "operator": "equals",
+                                                                                                                                                "value": true
+                                                                                                                                              }
+                                                                                                                                            ]
+                                                                                                                                          }
+                                                                                                                                        ]
+                                                                                                                                      }
+                                                                                                                                    ]
+                                                                                                                                  }
+                                                                                                                                ]
+                                                                                                                              }
+                                                                                                                            ]
+                                                                                                                          }
+                                                                                                                        ]
+                                                                                                                      }
+                                                                                                                    ]
+                                                                                                                  }
+                                                                                                                ]
+                                                                                                              }
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        ]
+                                                                                                      }
+                                                                                                    ]
+                                                                                                  }
+                                                                                                ]
+                                                                                              }
+                                                                                            ]
+                                                                                          }
+                                                                                        ]
+                                                                                      }
+                                                                                    ]
+                                                                                  }
+                                                                                ]
+                                                                              }
+                                                                            ]
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                ]
+                                                              }
+                                                            ]
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "field": "pages",
+                "operator": "greaterThan",
+                "value": 200
+              }
+            ]
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [14],
+        "total": 1,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a series without a child filter keeps an item outside the library",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "club",
+          "family": "series",
+          "items": [3, 77, 12]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [3, 77, 12],
+        "total": 3,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a child filter drops an item outside the library, even one that passes all",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "club",
+          "family": "series",
+          "items": [3, 77, 12],
+          "childFilter": {
+            "match": "all",
+            "conditions": []
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [3, 12],
+        "total": 2,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a section does not read the source's own condition",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "shelf",
+          "family": "section",
+          "items": [3, 77, 12],
+          "condition": {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [3, 77, 12],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a catalog keeps only the library's items, hidden ones included",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "items": [3, 77, 12, 9]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [3, 12, 9],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a recommended source keeps an item outside the library",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "recent",
+          "family": "recommended",
+          "items": [3, 77, 12, 9]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [3, 77, 12, 9],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a recommended source's own condition keeps the items that pass",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "recent",
+          "family": "recommended",
+          "items": [3, 77, 12, 9],
+          "condition": {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "an outside row gives its cells to a source that keeps it",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "loans",
+          "family": "donated",
+          "items": [3, 88, 12]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "pages",
+          "reverse": true
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [88, 12, 3],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a recommended source's condition reads an outside row's cells",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "recent",
+          "family": "recommended",
+          "items": [3, 88, 77, 12],
+          "condition": {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [88, 12],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a catalog applies its child filter, then its condition, then the sort",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "items": [3, 7, 12, 14, 2],
+          "childFilter": {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          },
+          "condition": {
+            "field": "finished",
+            "operator": "equals",
+            "value": false
+          }
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "pages"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [2, 3, 7],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a lending source keeps every item the provider gave",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "feed",
+          "family": "lending",
+          "items": [77, 3]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [77, 3],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a donated source keeps every item the provider gave",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "loans",
+          "family": "donated",
+          "items": [77, 3]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [77, 3],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "under a manual view a recommended source is ordered by the base sort",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "recent",
+          "family": "recommended",
+          "items": [7, 3, 12]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "manual"
+        },
+        "manualBase": {
+          "keys": "title"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [3, 12, 7],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a recommended source keeps the provider's order when the base sort is manual",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "recent",
+          "family": "recommended",
+          "items": [7, 3, 12]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "manual"
+        },
+        "manualBase": {
+          "keys": "manual"
+        },
+        "nameSort": {
+          "keys": "title"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [7, 3, 12],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a catalog under a manual base sort is ordered by the name sort",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "items": [7, 3, 12]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "manual"
+        },
+        "manualBase": {
+          "keys": "manual"
+        },
+        "nameSort": {
+          "keys": "title"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [3, 12, 7],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "every source leaves the request's hidden items out",
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 20,
+        "hidden": [3, 7],
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 1, 9, 5, 14, 8, 2, 10],
+        "total": 8,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a lending source reads past the limit, so a placed item is found",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "feed",
+          "family": "lending",
+          "items": [12, 3, 7, 1, 9, 5, 14]
+        },
+        "limit": 2,
+        "sort": {
+          "keys": "manual"
+        },
+        "manualOrder": [5],
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [5, 12],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a source reads two more items for each hidden one",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "items": [12, 3, 7, 1, 9, 5, 14]
+        },
+        "limit": 2,
+        "sort": {
+          "keys": "manual"
+        },
+        "manualOrder": [9],
+        "hidden": [12],
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [9, 3],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "bounded, a source never reads more than three times the limit",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "items": [12, 3, 7, 1, 9, 5, 14]
+        },
+        "limit": 1,
+        "sort": {
+          "keys": "manual"
+        },
+        "manualOrder": [5, 9],
+        "hidden": [12, 3],
+        "viewId": "row",
+        "seed": 1,
+        "bounded": true
+      },
+      "expect": {
+        "ids": [9],
+        "state": "ready",
+        "complete": false,
+        "cut": ["manualOrder"]
+      }
+    },
+    {
+      "name": "exact, a source is read whole whatever the limit",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "items": [12, 3, 7, 1, 9, 5, 14]
+        },
+        "limit": 1,
+        "sort": {
+          "keys": "manual"
+        },
+        "manualOrder": [5, 9],
+        "hidden": [12, 3],
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [5],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "the name dedupe keeps the first item of each name",
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 20,
+        "dedupeByName": true,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 3, 7, 1, 9, 5, 14, 8, 10],
+        "total": 9,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "the name dedupe runs after the sort",
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "pages"
+        },
+        "dedupeByName": true,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [2, 3, 10, 7, 14, 9, 1, 5, 8],
+        "total": 9,
+        "state": "ready"
+      }
+    }
+  ]
+}

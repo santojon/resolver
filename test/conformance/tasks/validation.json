@@ -1,0 +1,239 @@
+{
+  "format": 1,
+  "families": {
+    "backlog": {
+      "membership": "library"
+    }
+  },
+  "clock": {
+    "now": 1773099000000,
+    "offsetMinutes": -300
+  },
+  "definitions": {
+    "filters": {
+      "open": {
+        "condition": {
+          "field": "done",
+          "operator": "equals",
+          "value": false
+        }
+      }
+    },
+    "sorts": {
+      "urgent": {
+        "parts": [
+          {
+            "field": "priority"
+          },
+          {
+            "condition": {
+              "field": "points",
+              "operator": "lessThan",
+              "value": {
+                "option": "most"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a sound request over items named by text finds nothing",
+      "validate": {
+        "source": {
+          "kind": "provided",
+          "id": "board",
+          "family": "backlog",
+          "items": ["t-101", "t-102"],
+          "condition": {
+            "filter": "open"
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1,
+        "manualOrder": ["t-102"],
+        "hidden": ["t-105"],
+        "orders": {
+          "recent": ["t-103"]
+        },
+        "sort": {
+          "keys": ["recent", "points"]
+        }
+      },
+      "expect": []
+    },
+    {
+      "name": "deduplicating by name without a name role is a warning",
+      "validate": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1,
+        "dedupeByName": true
+      },
+      "expect": [
+        {
+          "code": "role.missing",
+          "severity": "warning",
+          "path": ["dedupeByName"],
+          "expected": "name"
+        }
+      ]
+    },
+    {
+      "name": "an id no item can have is invalid and lists of two kinds are mixed once",
+      "validate": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1,
+        "manualOrder": ["t-101", ""],
+        "hidden": [3, 4]
+      },
+      "expect": [
+        {
+          "code": "id.invalid",
+          "severity": "error",
+          "path": ["manualOrder", 1],
+          "found": ""
+        },
+        {
+          "code": "id.mixed",
+          "severity": "error",
+          "path": ["hidden", 0]
+        }
+      ]
+    },
+    {
+      "name": "a condition carrying two kinds is read as the first and warned of",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "filter": "open",
+            "clock": "hour"
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "condition.kinds",
+          "severity": "warning",
+          "path": ["source", "condition"],
+          "expected": "filter",
+          "found": ["filter", "clock"]
+        }
+      ]
+    },
+    {
+      "name": "a composite past four is too deep",
+      "validate": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "composite",
+                "combine": "union",
+                "children": [
+                  {
+                    "source": {
+                      "kind": "composite",
+                      "combine": "union",
+                      "children": [
+                        {
+                          "source": {
+                            "kind": "composite",
+                            "combine": "union",
+                            "children": [
+                              {
+                                "source": {
+                                  "kind": "composite",
+                                  "combine": "union",
+                                  "children": [
+                                    {
+                                      "source": {
+                                        "kind": "filter"
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "composite.depth",
+          "severity": "error",
+          "path": [
+            "source",
+            "children",
+            0,
+            "source",
+            "children",
+            0,
+            "source",
+            "children",
+            0,
+            "source",
+            "children",
+            0,
+            "source"
+          ],
+          "expected": 4
+        }
+      ]
+    },
+    {
+      "name": "a sort definition's parts are checked at the key that reads them",
+      "validate": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1,
+        "sort": {
+          "keys": "urgent"
+        }
+      },
+      "expect": [
+        {
+          "code": "field.undeclared",
+          "severity": "error",
+          "path": ["sort", "keys"],
+          "found": "priority"
+        },
+        {
+          "code": "sort.part.unreadable",
+          "severity": "warning",
+          "path": ["sort", "keys"]
+        }
+      ]
+    }
+  ]
+}

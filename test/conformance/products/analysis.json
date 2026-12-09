@@ -1,0 +1,252 @@
+{
+  "format": 1,
+  "families": {
+    "aisle": {
+      "membership": "libraryIfFiltered",
+      "hidden": "leaveOutUnlessAsked",
+      "condition": "skip",
+      "dedupe": "added"
+    },
+    "inventory": {
+      "membership": "library"
+    }
+  },
+  "clock": {
+    "now": 1798756200000,
+    "offsetMinutes": 120
+  },
+  "cases": [
+    {
+      "name": "a filter source reads the name, added and group roles",
+      "dependencies": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "fields": ["custom", "label", "line"],
+        "orders": [],
+        "filters": [],
+        "sorts": [],
+        "clock": []
+      }
+    },
+    {
+      "name": "the name dedupe reads the name and added roles",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "inventory"
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1,
+        "dedupeByName": true
+      },
+      "expect": {
+        "fields": ["custom", "label"],
+        "orders": [],
+        "filters": [],
+        "sorts": [],
+        "clock": []
+      }
+    },
+    {
+      "name": "an aisle reads every role",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "open",
+          "family": "aisle"
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "fields": ["custom", "label", "line", "retired"],
+        "orders": [],
+        "filters": [],
+        "sorts": [],
+        "clock": []
+      }
+    },
+    {
+      "name": "an inventory reads no role",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "inventory"
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "fields": [],
+        "orders": [],
+        "filters": [],
+        "sorts": [],
+        "clock": []
+      }
+    },
+    {
+      "name": "filter types stored under an option a group definition reads are named",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "inventory",
+          "condition": {
+            "filter": "either",
+            "options": {
+              "list": [
+                {
+                  "filter": "priced"
+                },
+                {
+                  "field": "stock",
+                  "operator": "isKnown"
+                }
+              ]
+            }
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "definitions": {
+        "filters": {
+          "either": {
+            "condition": {
+              "match": "any",
+              "conditions": {
+                "option": "list"
+              }
+            }
+          },
+          "priced": {
+            "condition": {
+              "field": "price",
+              "operator": "lessThan",
+              "value": {
+                "option": "max",
+                "default": 50
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "fields": ["price", "stock"],
+        "orders": [],
+        "filters": ["either", "priced"],
+        "sorts": [],
+        "clock": []
+      }
+    },
+    {
+      "name": "a day count reads both clock members",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "inventory",
+          "condition": {
+            "field": "listed",
+            "operator": "withinLastDays",
+            "value": 3
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "fields": ["listed"],
+        "orders": [],
+        "filters": [],
+        "sorts": [],
+        "clock": ["now", "offsetMinutes"]
+      }
+    },
+    {
+      "name": "a time some seconds ago reads only now",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "inventory",
+          "condition": {
+            "filter": "fresh"
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "definitions": {
+        "filters": {
+          "fresh": {
+            "condition": {
+              "field": "listed",
+              "operator": "greaterThan",
+              "value": {
+                "secondsAgo": 86400
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "fields": ["listed"],
+        "orders": [],
+        "filters": ["fresh"],
+        "sorts": [],
+        "clock": ["now"]
+      }
+    },
+    {
+      "name": "an hour condition changes at the next local hour start",
+      "holdsUntil": {
+        "clock": "hour",
+        "operator": "isAnyOf",
+        "value": [0]
+      },
+      "item": 21,
+      "expect": {
+        "kind": "changes",
+        "at": 1798758000000
+      }
+    },
+    {
+      "name": "today's day count ends at the next local midnight",
+      "holdsUntil": {
+        "field": "listed",
+        "operator": "withinLastDays",
+        "value": 0
+      },
+      "item": 21,
+      "expect": {
+        "kind": "changes",
+        "at": 1798840800000
+      }
+    },
+    {
+      "name": "a filter condition without definitions holds always",
+      "holdsUntil": {
+        "filter": "night"
+      },
+      "item": 21,
+      "expect": {
+        "kind": "always"
+      }
+    }
+  ]
+}

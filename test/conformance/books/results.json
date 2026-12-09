@@ -1,0 +1,982 @@
+{
+  "format": 1,
+  "families": {
+    "catalog": {
+      "membership": "library"
+    },
+    "lending": {
+      "slack": {
+        "ofLimit": 0.5,
+        "atLeast": 10
+      }
+    },
+    "series": {
+      "membership": "libraryIfFiltered",
+      "hidden": "leaveOutUnlessAsked",
+      "condition": "skip",
+      "dedupe": "added",
+      "total": "counted"
+    }
+  },
+  "clock": {
+    "now": 1792065600000,
+    "offsetMinutes": 0
+  },
+  "definitions": {
+    "filters": {
+      "short": {
+        "condition": {
+          "field": "pages",
+          "operator": "lessThan",
+          "value": 100
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a loading snapshot gives no item and reads nothing else",
+      "loading": true,
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "wishlist",
+          "family": "catalog"
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "loading"
+      }
+    },
+    {
+      "name": "a filter type nothing defines makes the request absent",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "filter": "lost"
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "absent",
+        "absent": ["condition lost"]
+      }
+    },
+    {
+      "name": "an absent request names each thing it lacks once",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "wishlist",
+                "family": "catalog"
+              }
+            },
+            {
+              "source": {
+                "kind": "filter",
+                "condition": {
+                  "match": "all",
+                  "conditions": [
+                    {
+                      "filter": "lost"
+                    },
+                    {
+                      "match": "any",
+                      "conditions": [
+                        {
+                          "filter": "lost"
+                        },
+                        {
+                          "filter": ""
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "sort": {
+                  "keys": "rank"
+                }
+              },
+              "sort": {
+                "keys": "shelved"
+              }
+            }
+          ],
+          "joinedFilter": {
+            "filter": "short"
+          }
+        },
+        "limit": 20,
+        "sort": {
+          "keys": ["pages", "weight"]
+        },
+        "manualBase": {
+          "keys": "queue"
+        },
+        "nameSort": {
+          "keys": "alias"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "absent",
+        "absent": [
+          "source wishlist",
+          "condition lost",
+          "condition (empty)",
+          "joined-result condition short",
+          "sort weight",
+          "sort queue",
+          "sort alias",
+          "sort rank",
+          "sort shelved"
+        ]
+      }
+    },
+    {
+      "name": "a manual view without a base orders its source by the name sort",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          }
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "manual"
+        },
+        "nameSort": {
+          "keys": "title"
+        },
+        "manualOrder": [14],
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [14, 1, 10, 12],
+        "total": 4,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a manual view without base or name sort keeps the source's order",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          }
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "manual"
+        },
+        "manualOrder": [14],
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [14, 12, 1, 10],
+        "total": 4,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a manual view keeps a composite's joined order without a base",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [7, 3]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "second",
+                "family": "catalog",
+                "items": [12]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "manual"
+        },
+        "nameSort": {
+          "keys": "title"
+        },
+        "manualOrder": [12],
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 7, 3],
+        "children": [
+          {
+            "state": "ready",
+            "count": 2
+          },
+          {
+            "state": "ready",
+            "count": 1
+          }
+        ],
+        "from": [[7, 0], [3, 0], [12, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a manual view orders a composite by its base",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [7, 3]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "second",
+                "family": "catalog",
+                "items": [12]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "manual"
+        },
+        "manualBase": {
+          "keys": "title"
+        },
+        "manualOrder": [7],
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [7, 3, 12],
+        "children": [
+          {
+            "state": "ready",
+            "count": 2
+          },
+          {
+            "state": "ready",
+            "count": 1
+          }
+        ],
+        "from": [[3, 0], [7, 0], [12, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "bounded, an item placed by hand past what the source read does not come out",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "items": [12, 3, 7, 1, 9, 5, 14]
+        },
+        "limit": 2,
+        "sort": {
+          "keys": "manual"
+        },
+        "manualOrder": [5],
+        "viewId": "row",
+        "seed": 1,
+        "bounded": true
+      },
+      "expect": {
+        "ids": [12, 3],
+        "state": "ready",
+        "complete": false,
+        "cut": ["manualOrder"]
+      }
+    },
+    {
+      "name": "exact, an item placed by hand comes first wherever the source holds it",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "items": [12, 3, 7, 1, 9, 5, 14]
+        },
+        "limit": 2,
+        "sort": {
+          "keys": "manual"
+        },
+        "manualOrder": [5],
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [5, 12],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "the limit and the total count after the hidden items",
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 3,
+        "hidden": [3],
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 7, 1],
+        "total": 9,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a limit of zero gives no item and still the total",
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 0,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "total": 10,
+        "state": "empty"
+      }
+    },
+    {
+      "name": "a limit below zero gives no item",
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": -1,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "total": 10,
+        "state": "empty"
+      }
+    },
+    {
+      "name": "a composite whose children all report a total reports the join's size",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "filter",
+                "condition": {
+                  "field": "finished",
+                  "operator": "equals",
+                  "value": true
+                }
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "club",
+                "family": "series",
+                "items": [3, 9, 12]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 3, 1, 14, 10],
+        "total": 5,
+        "children": [
+          {
+            "state": "ready",
+            "count": 4
+          },
+          {
+            "state": "ready",
+            "count": 2
+          }
+        ],
+        "from": [[12, 0], [1, 0], [14, 0], [10, 0], [3, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a composite's total counts the join after the joined filter",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "filter",
+                "condition": {
+                  "field": "finished",
+                  "operator": "equals",
+                  "value": true
+                }
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "club",
+                "family": "series",
+                "items": [3, 9, 12]
+              }
+            }
+          ],
+          "joinedFilter": {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [3, 14, 10],
+        "total": 3,
+        "children": [
+          {
+            "state": "ready",
+            "count": 4
+          },
+          {
+            "state": "ready",
+            "count": 2
+          }
+        ],
+        "from": [[12, 0], [1, 0], [14, 0], [10, 0], [3, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "the provenance names the items the limit left out",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "filter",
+                "condition": {
+                  "field": "finished",
+                  "operator": "equals",
+                  "value": true
+                }
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "club",
+                "family": "series",
+                "items": [3, 9, 12]
+              }
+            }
+          ]
+        },
+        "limit": 2,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 3],
+        "total": 5,
+        "children": [
+          {
+            "state": "ready",
+            "count": 4
+          },
+          {
+            "state": "ready",
+            "count": 2
+          }
+        ],
+        "from": [[12, 0], [1, 0], [14, 0], [10, 0], [3, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a child cut by its own limit leaves the composite without a total",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "filter",
+                "condition": {
+                  "field": "finished",
+                  "operator": "equals",
+                  "value": true
+                }
+              },
+              "limit": 2
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "club",
+                "family": "series",
+                "items": [3, 9, 12]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 3, 1],
+        "children": [
+          {
+            "state": "ready",
+            "count": 2
+          },
+          {
+            "state": "ready",
+            "count": 2
+          }
+        ],
+        "from": [[12, 0], [1, 0], [3, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a child that reports no total leaves the composite without one",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "filter",
+                "condition": {
+                  "field": "finished",
+                  "operator": "equals",
+                  "value": true
+                }
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [3]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 3, 1, 14, 10],
+        "children": [
+          {
+            "state": "ready",
+            "count": 4
+          },
+          {
+            "state": "ready",
+            "count": 1
+          }
+        ],
+        "from": [[12, 0], [1, 0], [14, 0], [10, 0], [3, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "an item of the hidden list is in no child, nor in the total",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "filter",
+                "condition": {
+                  "field": "finished",
+                  "operator": "equals",
+                  "value": true
+                }
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "hidden": [14],
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 1, 10],
+        "children": [
+          {
+            "state": "ready",
+            "count": 3
+          }
+        ],
+        "from": [[12, 0], [1, 0], [10, 0]],
+        "total": 3,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a composite counts its total after its children's name dedupe",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "filter"
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "dedupeByName": true,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 3, 7, 1, 9, 5, 14, 8, 10],
+        "children": [
+          {
+            "state": "ready",
+            "count": 9
+          }
+        ],
+        "from": [[12, 0], [3, 0], [7, 0], [1, 0], [9, 0], [5, 0], [14, 0], [8, 0], [10, 0]],
+        "total": 9,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a filter nothing passes is empty, with a total of zero",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "pages",
+            "operator": "greaterThan",
+            "value": 1000
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "total": 0,
+        "state": "empty"
+      }
+    },
+    {
+      "name": "a composite whose only child is offline is offline",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "feed",
+                "family": "lending",
+                "items": [3],
+                "state": "offline"
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "offline",
+        "children": [
+          {
+            "state": "offline",
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "a composite with a failed child and no item fails",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "feed",
+                "family": "lending",
+                "items": [3],
+                "state": "offline"
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "picks",
+                "family": "catalog",
+                "items": [7],
+                "state": "error"
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "error",
+        "children": [
+          {
+            "state": "offline",
+            "count": 0
+          },
+          {
+            "state": "error",
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "a failed child does not fail a composite that still gives an item",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "picks",
+                "family": "catalog",
+                "items": [7],
+                "state": "error"
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [3]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [3],
+        "children": [
+          {
+            "state": "error",
+            "count": 0
+          },
+          {
+            "state": "ready",
+            "count": 1
+          }
+        ],
+        "from": [[3, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a provided source that failed and carries no items gives its state",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "feed",
+          "family": "lending",
+          "state": "error"
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "error"
+      }
+    },
+    {
+      "name": "a blank sort key makes the request absent",
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 20,
+        "sort": {
+          "keys": ""
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "absent",
+        "absent": ["sort "]
+      }
+    },
+    {
+      "name": "the revision follows from the ids, the state and the total",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 1, 14, 10],
+        "total": 4,
+        "revision": "6323545c",
+        "state": "ready"
+      }
+    },
+    {
+      "name": "the revision moves with the total",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "items": [12, 1, 14, 10]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 1, 14, 10],
+        "revision": "ea8d2f75",
+        "state": "ready"
+      }
+    },
+    {
+      "name": "two absent results that name different things share a revision",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "wishlist",
+          "family": "catalog"
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "absent",
+        "absent": ["source wishlist"],
+        "revision": "4a718539"
+      }
+    },
+    {
+      "name": "an absent filter type gives the same revision as an absent source",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "filter": "lost"
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "absent",
+        "absent": ["condition lost"],
+        "revision": "4a718539"
+      }
+    }
+  ]
+}

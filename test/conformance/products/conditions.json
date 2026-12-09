@@ -1,0 +1,235 @@
+{
+  "format": 1,
+  "families": {
+    "range": {
+      "membership": "libraryIfFiltered",
+      "hidden": "leaveOutUnlessAsked",
+      "condition": "skip",
+      "dedupe": "added",
+      "total": "counted"
+    }
+  },
+  "clock": {
+    "now": 1798756200000,
+    "offsetMinutes": 120
+  },
+  "cases": [
+    {
+      "name": "a duration compares as a number",
+      "evaluate": {
+        "field": "leadTime",
+        "operator": "lessThanOrEqual",
+        "value": 3600
+      },
+      "expect": {
+        "true": [31, 33, 26, 34, 28, 35],
+        "false": [21, 22, 32, 29],
+        "unknown": [24, 27, 36, 37, 38, 39]
+      }
+    },
+    {
+      "name": "a number asked of a set reads as its text",
+      "evaluate": {
+        "field": "sizes",
+        "operator": "has",
+        "value": 40
+      },
+      "expect": {
+        "true": [21, 22, 28],
+        "false": [31, 32, 24, 33, 26, 34, 35, 29],
+        "unknown": [27, 36, 37, 38, 39]
+      }
+    },
+    {
+      "name": "a list asked of a set may mix numbers and texts",
+      "evaluate": {
+        "field": "sizes",
+        "operator": "hasAnyOf",
+        "value": [36, "42"]
+      },
+      "expect": {
+        "true": [31, 32, 33, 34, 28, 35],
+        "false": [21, 22, 24, 26, 29],
+        "unknown": [27, 36, 37, 38, 39]
+      }
+    },
+    {
+      "name": "a label keeps its marks when compared",
+      "evaluate": {
+        "field": "label",
+        "operator": "contains",
+        "value": "celik"
+      },
+      "expect": {
+        "true": [32, 33, 34],
+        "false": [31, 21, 22, 24, 27, 28, 35, 29, 36, 37, 38, 39],
+        "unknown": [26]
+      }
+    },
+    {
+      "name": "without marks a label matches its plain form",
+      "evaluate": {
+        "field": "label",
+        "operator": "contains",
+        "value": "celik",
+        "matchMarks": false
+      },
+      "expect": {
+        "true": [31, 32, 33, 34],
+        "false": [21, 22, 24, 27, 28, 35, 29, 36, 37, 38, 39],
+        "unknown": [26]
+      }
+    },
+    {
+      "name": "without marks a sign and a colon are dropped from a label",
+      "evaluate": {
+        "field": "label",
+        "operator": "isAnyOf",
+        "value": ["kettle pro"],
+        "matchMarks": false
+      },
+      "expect": {
+        "true": [21, 22, 24],
+        "false": [31, 32, 33, 34, 27, 28, 35, 29, 36, 37, 38, 39],
+        "unknown": [26]
+      }
+    },
+    {
+      "name": "without marks two labels in Cyrillic are one, whatever their case",
+      "evaluate": {
+        "field": "label",
+        "operator": "isAnyOf",
+        "value": ["лампа"],
+        "matchMarks": false
+      },
+      "expect": {
+        "true": [35, 36],
+        "false": [31, 21, 22, 32, 24, 33, 34, 27, 28, 29, 37, 38, 39],
+        "unknown": [26]
+      }
+    },
+    {
+      "name": "a tier is any of a list",
+      "evaluate": {
+        "field": "tier",
+        "operator": "isAnyOf",
+        "value": ["plus", "pro"]
+      },
+      "expect": {
+        "true": [21, 22, 33, 26, 34, 28, 29],
+        "false": [31, 32, 24, 27, 35],
+        "unknown": [36, 37, 38, 39]
+      }
+    },
+    {
+      "name": "a price that failed to load is unknown",
+      "evaluate": {
+        "field": "price",
+        "operator": "equals",
+        "value": 40
+      },
+      "expect": {
+        "true": [21, 29],
+        "false": [31, 22, 32, 24, 33, 34, 27, 28, 35],
+        "unknown": [26, 36, 37, 38, 39]
+      }
+    },
+    {
+      "name": "a stale stock count is read",
+      "evaluate": {
+        "field": "stock",
+        "operator": "equals",
+        "value": 0
+      },
+      "expect": {
+        "true": [22],
+        "false": [31, 21, 32, 24, 33, 26, 34, 27, 28, 35, 29],
+        "unknown": [36, 37, 38, 39]
+      }
+    },
+    {
+      "name": "a weighted group stays unknown while an unknown rating could decide it",
+      "evaluate": {
+        "match": "weighted",
+        "conditions": [
+          {
+            "field": "stock",
+            "operator": "greaterThan",
+            "value": 0
+          },
+          {
+            "field": "rating",
+            "operator": "greaterThanOrEqual",
+            "value": 60
+          },
+          {
+            "field": "tier",
+            "operator": "isAnyOf",
+            "value": ["pro"]
+          }
+        ],
+        "weights": [1, 1, 2],
+        "threshold": 2
+      },
+      "expect": {
+        "true": [31, 21, 32, 26, 34, 35, 29],
+        "false": [22, 33, 27, 28],
+        "unknown": [24, 36, 37, 38, 39]
+      }
+    },
+    {
+      "name": "the last seven days count back from the local day",
+      "evaluate": {
+        "field": "listed",
+        "operator": "withinLastDays",
+        "value": 7
+      },
+      "expect": {
+        "true": [31, 21, 22, 26, 34, 35],
+        "false": [32, 24, 28, 29],
+        "unknown": [33, 27, 36, 37, 38, 39]
+      }
+    },
+    {
+      "name": "only a known true marks an item as added by hand",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "label",
+            "operator": "isAnyOf",
+            "value": ["lamp celik"],
+            "matchMarks": false
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [31, 33, 34],
+        "total": 3,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a stale true hides an item",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "wall",
+          "family": "range",
+          "items": [29, 21]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [21],
+        "total": 1,
+        "state": "ready"
+      }
+    }
+  ]
+}

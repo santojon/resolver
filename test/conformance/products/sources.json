@@ -1,0 +1,304 @@
+{
+  "format": 1,
+  "families": {
+    "inventory": {
+      "membership": "library"
+    },
+    "partner": {
+      "dedupe": "added"
+    },
+    "range": {
+      "membership": "libraryIfFiltered",
+      "hidden": "leaveOutUnlessAsked",
+      "condition": "skip",
+      "dedupe": "added",
+      "total": "counted"
+    }
+  },
+  "clock": {
+    "now": 1798756200000,
+    "offsetMinutes": 120
+  },
+  "cases": [
+    {
+      "name": "among added items only the first of each name and group stays",
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [31, 21, 22, 24, 33, 34, 27, 28, 35, 29, 37, 38],
+        "total": 12,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "an added item named in another script stays",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "imports",
+          "family": "partner",
+          "items": [35, 21]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [35, 21],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "of the added items named alike in another script only the first stays",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "imports",
+          "family": "partner",
+          "items": [36, 35, 37, 38]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [36, 37, 38],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "an added item whose name holds no letter or number is left out",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "imports",
+          "family": "partner",
+          "items": [39, 21]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [21],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "an added item without a known name is left out",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "imports",
+          "family": "partner",
+          "items": [26, 21]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [21],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a range keeps added items once, after hidden ones are left out",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "wall",
+          "family": "range",
+          "items": [29, 32, 31, 24, 26, 21]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [32, 21],
+        "total": 2,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "the first added item of a name is the first after the sort",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "wall",
+          "family": "range",
+          "items": [29, 32, 31, 24, 26, 21]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "price"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [31, 21],
+        "total": 2,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a partner source keeps added items once, items outside the library too",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "imports",
+          "family": "partner",
+          "items": [32, 31, 77, 33]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [32, 77, 33],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "an inventory keeps added items that repeat a name",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "shelf",
+          "family": "inventory",
+          "items": [32, 31, 33]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [32, 31, 33],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "an item not added by hand takes the place of an earlier added one",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "shelf",
+          "family": "inventory",
+          "items": [22, 21, 24, 28, 27, 26]
+        },
+        "limit": 20,
+        "dedupeByName": true,
+        "unnamedPrefix": "item ",
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [21, 27],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "an item without a known name compares as its id alone without a prefix",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "shelf",
+          "family": "inventory",
+          "items": [22, 21, 24, 28, 27, 26]
+        },
+        "limit": 20,
+        "dedupeByName": true,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [21, 27, 26],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a later added item does not take the place of an earlier item",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "shelf",
+          "family": "inventory",
+          "items": [21, 22]
+        },
+        "limit": 20,
+        "dedupeByName": true,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [21],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "names keep their marks in the name dedupe",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "shelf",
+          "family": "inventory",
+          "items": [31, 32, 33]
+        },
+        "limit": 20,
+        "dedupeByName": true,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [31, 32],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "an item whose name holds no letter or digit is left out by the name dedupe",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "shelf",
+          "family": "inventory",
+          "items": [28, 21]
+        },
+        "limit": 20,
+        "dedupeByName": true,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [21],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "the name dedupe never runs on a single item",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "shelf",
+          "family": "inventory",
+          "items": [28]
+        },
+        "limit": 20,
+        "dedupeByName": true,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [28],
+        "state": "ready"
+      }
+    }
+  ]
+}

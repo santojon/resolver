@@ -8,5 +8,6 @@ the hour-by-hour search for when a condition next changes. That logic was rewrit
 snapshot of fields instead of the Steam client's objects, with the fields it gives a meaning to
 named by the caller. It holds no filter type or sort key of its own: it reads them through
 definitions the caller passes. The definitions, field and clock conditions, three-valued logic,
-results with their state, and the seeded random order were written for this package; the random
-order hashes with FNV-1a and mixes with the MurmurHash3 finalizer, both public-domain algorithms.
+the group that counts the conditions that pass, results with their state, and the seeded random
+order were written for this package; the random order hashes with FNV-1a and mixes with the
+MurmurHash3 finalizer, both public-domain algorithms.

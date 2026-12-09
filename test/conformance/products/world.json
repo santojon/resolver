@@ -1,0 +1,307 @@
+{
+  "format": 1,
+  "fields": {
+    "label": {
+      "kind": "string"
+    },
+    "maker": {
+      "kind": "string"
+    },
+    "price": {
+      "kind": "number"
+    },
+    "stock": {
+      "kind": "number"
+    },
+    "rating": {
+      "kind": "percentage"
+    },
+    "leadTime": {
+      "kind": "duration"
+    },
+    "sizes": {
+      "kind": "set",
+      "values": ["36", "38", "40", "42"]
+    },
+    "tier": {
+      "kind": "enum",
+      "values": ["basic", "plus", "pro"]
+    },
+    "listed": {
+      "kind": "date"
+    },
+    "retired": {
+      "kind": "boolean"
+    },
+    "custom": {
+      "kind": "boolean"
+    },
+    "line": {
+      "kind": "string"
+    }
+  },
+  "roles": {
+    "name": "label",
+    "hidden": "retired",
+    "added": "custom",
+    "group": "line"
+  },
+  "items": [
+    {
+      "id": 31,
+      "values": {
+        "label": "Lamp Çelik",
+        "maker": "fesal",
+        "price": 20,
+        "stock": 7,
+        "rating": 60,
+        "leadTime": 3600,
+        "sizes": ["36"],
+        "tier": "basic",
+        "listed": "2026-12-31",
+        "retired": false,
+        "custom": true,
+        "line": "home"
+      }
+    },
+    {
+      "id": 21,
+      "values": {
+        "label": "Kettle Pro™",
+        "maker": "bavik",
+        "price": 40,
+        "stock": 12,
+        "rating": 90,
+        "leadTime": 86400,
+        "sizes": ["38", "40"],
+        "tier": "pro",
+        "listed": "2027-01-01",
+        "retired": false,
+        "custom": false,
+        "line": "kitchen"
+      }
+    },
+    {
+      "id": 22,
+      "values": {
+        "label": "kettle pro",
+        "maker": "cotel",
+        "price": 35,
+        "stock": 0,
+        "rating": 70,
+        "leadTime": 172800,
+        "sizes": ["40"],
+        "tier": "plus",
+        "listed": "2026-12-25",
+        "retired": false,
+        "custom": true,
+        "line": "kitchen"
+      }
+    },
+    {
+      "id": 32,
+      "values": {
+        "label": "lamp celik",
+        "maker": "gimor",
+        "price": 22,
+        "stock": 7,
+        "rating": 60,
+        "leadTime": 7200,
+        "sizes": ["36", "42"],
+        "tier": "basic",
+        "listed": "2026-12-24",
+        "retired": false,
+        "custom": true,
+        "line": "home"
+      }
+    },
+    {
+      "id": 24,
+      "values": {
+        "label": "KETTLE: PRO",
+        "maker": "dunor",
+        "price": 55,
+        "stock": 3,
+        "rating": {
+          "state": "unknown"
+        },
+        "leadTime": {
+          "state": "offline"
+        },
+        "sizes": [],
+        "tier": "basic",
+        "listed": "2026-06-01",
+        "retired": true,
+        "custom": false,
+        "line": "kitchen"
+      }
+    },
+    {
+      "id": 33,
+      "values": {
+        "label": "LAMP CELIK",
+        "maker": "halet",
+        "price": 18,
+        "stock": {
+          "state": "stale",
+          "value": 2
+        },
+        "rating": 45,
+        "leadTime": 3600,
+        "sizes": ["42"],
+        "tier": "plus",
+        "listed": {
+          "state": "error"
+        },
+        "retired": false,
+        "custom": true,
+        "line": "office"
+      }
+    },
+    {
+      "id": 26,
+      "values": {
+        "label": {
+          "state": "loading"
+        },
+        "maker": "jorin",
+        "price": {
+          "state": "error"
+        },
+        "stock": 5,
+        "rating": 30,
+        "leadTime": 600,
+        "sizes": ["38"],
+        "tier": "pro",
+        "listed": "2027-01-01",
+        "retired": false,
+        "custom": true,
+        "line": "home"
+      }
+    },
+    {
+      "id": 34,
+      "values": {
+        "label": "lamp celik",
+        "maker": "kavel",
+        "price": 25,
+        "stock": 9,
+        "rating": 80,
+        "leadTime": 3600,
+        "sizes": ["36", "38"],
+        "tier": "pro",
+        "listed": "2026-12-30",
+        "retired": false,
+        "custom": {
+          "state": "unknown",
+          "value": true
+        },
+        "line": "home"
+      }
+    },
+    {
+      "id": 27,
+      "values": {
+        "label": "Item 26",
+        "maker": "lumet",
+        "price": 12,
+        "stock": 1,
+        "rating": 55,
+        "leadTime": {
+          "state": "absent"
+        },
+        "sizes": {
+          "state": "unknown"
+        },
+        "tier": "basic",
+        "retired": false
+      }
+    },
+    {
+      "id": 28,
+      "values": {
+        "label": "!!!",
+        "maker": "mirod",
+        "price": 5,
+        "stock": 40,
+        "rating": 10,
+        "leadTime": 60,
+        "sizes": ["40", "42"],
+        "tier": "plus",
+        "listed": "2026-11-30",
+        "retired": false,
+        "custom": false,
+        "line": "misc"
+      }
+    },
+    {
+      "id": 35,
+      "values": {
+        "label": "Лампа",
+        "maker": "nesal",
+        "price": 30,
+        "stock": 2,
+        "rating": 65,
+        "leadTime": 3600,
+        "sizes": ["36"],
+        "tier": "basic",
+        "listed": "2026-12-31",
+        "retired": false,
+        "custom": true,
+        "line": "home"
+      }
+    },
+    {
+      "id": 29,
+      "values": {
+        "label": "Tray Set",
+        "maker": "bavik",
+        "price": 40,
+        "stock": 6,
+        "rating": 90,
+        "leadTime": 86400,
+        "sizes": ["38"],
+        "tier": "pro",
+        "listed": "2026-01-01",
+        "retired": {
+          "state": "stale",
+          "value": true
+        },
+        "custom": false,
+        "line": "kitchen"
+      }
+    },
+    {
+      "id": 36,
+      "values": {
+        "label": "ЛАМПА!",
+        "custom": true,
+        "line": "home"
+      }
+    },
+    {
+      "id": 37,
+      "values": {
+        "label": "Λάμπα",
+        "custom": true,
+        "line": "home"
+      }
+    },
+    {
+      "id": 38,
+      "values": {
+        "label": "台灯",
+        "custom": true,
+        "line": "home"
+      }
+    },
+    {
+      "id": 39,
+      "values": {
+        "label": "?!",
+        "custom": true,
+        "line": "home"
+      }
+    }
+  ]
+}

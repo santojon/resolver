@@ -1,0 +1,91 @@
+{
+  "format": 1,
+  "families": {
+    "backlog": {
+      "membership": "library"
+    }
+  },
+  "clock": {
+    "now": 1773099000000,
+    "offsetMinutes": -300
+  },
+  "cases": [
+    {
+      "name": "a provider order over text ids is named as an order",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "backlog"
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1,
+        "sort": {
+          "keys": ["recent", "points"]
+        },
+        "orders": {
+          "recent": ["t-101", "t-105"]
+        }
+      },
+      "expect": {
+        "fields": ["points"],
+        "orders": ["recent"],
+        "filters": [],
+        "sorts": [],
+        "clock": []
+      }
+    },
+    {
+      "name": "a range of numbers reads no clock member",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "backlog",
+          "condition": {
+            "field": "points",
+            "operator": "between",
+            "value": [1, 5]
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "fields": ["points"],
+        "orders": [],
+        "filters": [],
+        "sorts": [],
+        "clock": []
+      }
+    },
+    {
+      "name": "a day count on today ends at the local midnight",
+      "holdsUntil": {
+        "field": "due",
+        "operator": "withinLastDays",
+        "value": 0
+      },
+      "item": "t-102",
+      "expect": {
+        "kind": "changes",
+        "at": 1773118800000
+      }
+    },
+    {
+      "name": "a range of hours past its end changes when it starts again",
+      "holdsUntil": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [9, 18]
+      },
+      "item": "t-105",
+      "expect": {
+        "kind": "changes",
+        "at": 1773151200000
+      }
+    }
+  ]
+}

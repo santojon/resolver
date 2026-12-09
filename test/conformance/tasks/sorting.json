@@ -1,0 +1,103 @@
+{
+  "format": 1,
+  "clock": {
+    "now": 1773099000000,
+    "offsetMinutes": -300
+  },
+  "definitions": {
+    "sorts": {
+      "open-first": {
+        "parts": [
+          {
+            "condition": {
+              "field": "done",
+              "operator": "equals",
+              "value": true
+            }
+          },
+          {
+            "field": "points",
+            "descending": true
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "summaries order by the alphabet",
+      "sort": {
+        "keys": "summary"
+      },
+      "expect": ["t-101", "t-102", "t-103", "t-104", "t-107", "t-105", "t-110", "t-108"]
+    },
+    {
+      "name": "owners order by the alphabet, the item without one last",
+      "sort": {
+        "keys": "owner"
+      },
+      "expect": ["t-105", "t-108", "t-101", "t-103", "t-102", "t-110", "t-107", "t-104"]
+    },
+    {
+      "name": "a chain orders by owner, then by points from the highest",
+      "sort": {
+        "keys": ["owner", "points"],
+        "reverse": [false, true]
+      },
+      "expect": ["t-108", "t-105", "t-103", "t-101", "t-102", "t-110", "t-107", "t-104"]
+    },
+    {
+      "name": "a status outside the declared ones orders after them",
+      "sort": {
+        "keys": "status"
+      },
+      "expect": ["t-108", "t-104", "t-105", "t-110", "t-102", "t-101", "t-107", "t-103"]
+    },
+    {
+      "name": "reversed, a status outside the declared ones still orders last",
+      "sort": {
+        "keys": "status",
+        "reverse": true
+      },
+      "expect": ["t-101", "t-107", "t-102", "t-105", "t-110", "t-108", "t-104", "t-103"]
+    },
+    {
+      "name": "a condition part puts the items that pass after the others",
+      "sort": {
+        "keys": "open-first"
+      },
+      "expect": ["t-104", "t-108", "t-105", "t-103", "t-110", "t-102", "t-101", "t-107"]
+    },
+    {
+      "name": "times order from the earliest, a stale one read",
+      "sort": {
+        "keys": "updated"
+      },
+      "expect": ["t-108", "t-107", "t-101", "t-103", "t-105", "t-102", "t-110", "t-104"]
+    },
+    {
+      "name": "times reversed order from the latest, the item without one still last",
+      "sort": {
+        "keys": "updated",
+        "reverse": true
+      },
+      "expect": ["t-110", "t-102", "t-105", "t-103", "t-101", "t-107", "t-108", "t-104"]
+    },
+    {
+      "name": "a set known without a value orders last",
+      "sort": {
+        "keys": "labels"
+      },
+      "expect": ["t-108", "t-101", "t-107", "t-110", "t-105", "t-102", "t-103", "t-104"]
+    },
+    {
+      "name": "a random order is the same for the same seed, view and items",
+      "sort": {
+        "keys": "random"
+      },
+      "seed": 3,
+      "viewId": "board",
+      "expect": ["t-105", "t-104", "t-103", "t-110", "t-108", "t-107", "t-102", "t-101"]
+    }
+  ]
+}

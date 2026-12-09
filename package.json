@@ -26,18 +26,16 @@
     "PROVENANCE.md"
   ],
   "sideEffects": false,
-  "engines": {
-    "node": ">=26"
-  },
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "lint": "biome lint",
     "format": "biome format --write",
     "format:check": "biome format",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
-    "check:pack": "publint && attw --pack .",
+    "test": "vitest run --project unit",
+    "test:coverage": "vitest run --project unit --coverage",
+    "perf": "pnpm run build && node perf/run.ts",
+    "check:pack": "publint && attw --pack . && vitest run --project packed",
     "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm run test:coverage"
   },
   "keywords": [
@@ -67,6 +65,7 @@
     "@types/node": "^26.6.6",
     "@typescript/native": "npm:typescript@^7.0.2",
     "@vitest/coverage-v8": "^5.1.0",
+    "fast-check": "^4.11.0",
     "publint": "^0.3.25",
     "tsdown": "^0.23.7",
     "typescript": "npm:@typescript/typescript6@^6.0.2",

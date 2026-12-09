@@ -1,0 +1,92 @@
+{
+  "format": 1,
+  "clock": {
+    "now": 1773099000000,
+    "offsetMinutes": -300
+  },
+  "cases": [
+    {
+      "name": "a range of weekdays holds its first one",
+      "evaluate": {
+        "clock": "weekday",
+        "operator": "within",
+        "value": [1, 6]
+      },
+      "expect": {
+        "true": ["t-105", "t-101", "t-108", "t-102", "t-107", "t-103", "t-110", "t-104"],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of hours is over once its last hour starts",
+      "evaluate": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [9, 18]
+      },
+      "expect": {
+        "true": [],
+        "false": ["t-105", "t-101", "t-108", "t-102", "t-107", "t-103", "t-110", "t-104"],
+        "unknown": []
+      }
+    },
+    {
+      "name": "the day is the local one while UTC is already at the next",
+      "clock": {
+        "now": 1773108000000,
+        "offsetMinutes": -300
+      },
+      "evaluate": {
+        "clock": "day",
+        "operator": "isAnyOf",
+        "value": ["03-09"]
+      },
+      "expect": {
+        "true": ["t-105", "t-101", "t-108", "t-102", "t-107", "t-103", "t-110", "t-104"],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of weekdays ends at the local midnight before its last one",
+      "nextChange": {
+        "clock": "weekday",
+        "operator": "within",
+        "value": [1, 6]
+      },
+      "item": "t-105",
+      "expect": 1773464400000
+    },
+    {
+      "name": "a change from false to unknown is a change",
+      "nextChange": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "done",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "clock": "hour",
+            "operator": "within",
+            "value": [9, 18]
+          }
+        ]
+      },
+      "item": "t-110",
+      "expect": 1773151200000
+    },
+    {
+      "name": "a month that ends weeks away gives no change",
+      "nextChange": {
+        "clock": "month",
+        "operator": "isAnyOf",
+        "value": [3]
+      },
+      "item": "t-105",
+      "expect": null
+    }
+  ]
+}

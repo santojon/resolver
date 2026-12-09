@@ -1,18 +1,23 @@
-export { evaluate, nextChange, passing } from "./conditions";
-export { definitionCondition, expandCondition } from "./definitions";
-export { evaluateField, OPERATORS, type Operators } from "./fields";
-export { MAX_COMPOSITE_DEPTH, absentIn, dedupeAdded, resolve } from "./resolve";
-export { placeManually, sortIds } from "./sorting";
+export { absentIn } from "./absent";
+export type { Collation } from "./collation";
+export { dependencies, holdsUntil, nextChange } from "./analysis";
+export type { ClockMember, Dependencies, Hold } from "./analysis-types";
+export { authoring } from "./authoring";
+export type { Authoring, ViewBuilder } from "./authoring-types";
+export { validateSnapshot } from "./check-snapshot";
+export { MAX_COMPOSITE_DEPTH } from "./composites";
 export type {
-  Cell,
-  CellState,
-  ChildProvenance,
-  Clock,
   ClockCondition,
-  CompositeChild,
-  CompositeSource,
   Condition,
   ConditionGroup,
+  FieldCondition,
+  FieldOperator,
+  FilterCondition,
+  Truth,
+} from "./condition-types";
+export { evaluate, passing } from "./conditions";
+export { dedupeAdded } from "./dedupe";
+export type {
   DefinedChoice,
   DefinedClock,
   DefinedField,
@@ -20,26 +25,66 @@ export type {
   DefinedValue,
   Definition,
   Definitions,
-  FieldCondition,
-  FieldId,
-  FieldOperator,
-  FieldType,
-  FieldValue,
-  FilterCondition,
   FilterDefinition,
-  FilterSource,
-  ItemId,
   MemberValue,
   OptionValue,
-  ProvidedSource,
+  SortDefinition,
+  SortPart,
+} from "./definition-types";
+export { definitionCondition, expandCondition } from "./definitions";
+export type {
+  EncodedCell,
+  EncodedItem,
+  EncodedSnapshot,
+  SnapshotOptions,
+  SnapshotOutcome,
+} from "./document-types";
+export { encodeSnapshot } from "./encode";
+export type {
+  Diagnostic,
+  DiagnosticCode,
+  DiagnosticPath,
+  Severity,
+  ValidationOptions,
+} from "./diagnostic-types";
+export {
+  createEngine,
+  type Engine,
+  type EngineOutcome,
+  OPERATOR_DESCRIPTORS,
+} from "./engine";
+export { evaluateField, OPERATORS, type Operators } from "./fields";
+export type { OperandShape } from "./operands";
+export type { OperatorContext, OperatorDescriptor, OperatorExample } from "./operator-types";
+export type { KeyDedupe, SlackShare, SourcePolicy } from "./policy-types";
+export type {
+  ChildProvenance,
+  CutStage,
   Request,
   Result,
   ResultState,
+} from "./request-types";
+export { resolve } from "./resolve";
+export type {
+  Cell,
+  CellState,
+  Clock,
+  FieldId,
+  FieldType,
+  FieldValue,
+  ItemId,
   Roles,
+  Schema,
   Snapshot,
+} from "./snapshot-types";
+export { decodeSnapshot, snapshotFrom } from "./snapshots";
+export { placeManually, type SortContext, sortIds } from "./sorting";
+export type {
+  CompositeChild,
+  CompositeSource,
+  FilterSource,
+  ProvidedSource,
   Sort,
-  SortDefinition,
-  SortPart,
-  SourceFamily,
   Source,
-} from "./types";
+} from "./source-types";
+export { validateRequest } from "./validate";

@@ -1,0 +1,94 @@
+{
+  "format": 1,
+  "families": {
+    "range": {
+      "membership": "libraryIfFiltered",
+      "hidden": "leaveOutUnlessAsked",
+      "condition": "skip",
+      "dedupe": "added",
+      "total": "counted"
+    }
+  },
+  "clock": {
+    "now": 1798756200000,
+    "offsetMinutes": 120
+  },
+  "cases": [
+    {
+      "name": "an absent source and a sort key nothing holds are both named",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "wall",
+          "family": "range"
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "popularity"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "absent",
+        "absent": ["source wall", "sort popularity"]
+      }
+    },
+    {
+      "name": "a range counts its total after the added dedupe and before the limit",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "wall",
+          "family": "range",
+          "items": [21, 22, 31, 32, 28]
+        },
+        "limit": 2,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [21, 22],
+        "total": 4,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a loading snapshot gives nothing, whatever the request",
+      "loading": true,
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "loading"
+      }
+    },
+    {
+      "name": "the revision is pinned for a list of ids, a state and a total",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "wall",
+          "family": "range",
+          "items": [21, 28]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [21, 28],
+        "total": 2,
+        "revision": "e7052daf",
+        "state": "ready"
+      }
+    }
+  ]
+}

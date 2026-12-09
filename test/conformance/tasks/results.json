@@ -1,0 +1,140 @@
+{
+  "format": 1,
+  "families": {
+    "backlog": {
+      "membership": "library"
+    },
+    "remote": {
+      "slack": {
+        "ofLimit": 0.5,
+        "atLeast": 10
+      }
+    }
+  },
+  "clock": {
+    "now": 1773099000000,
+    "offsetMinutes": -300
+  },
+  "cases": [
+    {
+      "name": "a filter nothing passes is empty",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "points",
+            "operator": "greaterThan",
+            "value": 100
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "total": 0,
+        "state": "empty"
+      }
+    },
+    {
+      "name": "a child's sort key nothing holds makes the request absent",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "backlog",
+                "items": ["t-105"]
+              },
+              "sort": {
+                "keys": "priority"
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "absent",
+        "absent": ["sort priority"]
+      }
+    },
+    {
+      "name": "a source that is offline gives its state",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "inbox",
+          "family": "remote",
+          "items": ["t-105"],
+          "state": "offline"
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "offline"
+      }
+    },
+    {
+      "name": "a result carries its total and the revision of what it shows",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "done",
+            "operator": "equals",
+            "value": true
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": ["t-101", "t-107"],
+        "total": 2,
+        "revision": "cd159134",
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a manual view places items over the order by name",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "done",
+            "operator": "equals",
+            "value": false
+          }
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "manual"
+        },
+        "nameSort": {
+          "keys": "summary"
+        },
+        "manualOrder": ["t-108", "t-105"],
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": ["t-108", "t-105", "t-102", "t-103", "t-104"],
+        "total": 5,
+        "state": "ready"
+      }
+    }
+  ]
+}

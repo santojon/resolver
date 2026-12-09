@@ -1,0 +1,180 @@
+{
+  "format": 1,
+  "families": {
+    "board": {
+      "membership": "libraryIfFiltered",
+      "hidden": "leaveOutUnlessAsked",
+      "condition": "skip",
+      "dedupe": "added"
+    },
+    "imported": {
+      "dedupe": "added"
+    },
+    "project": {
+      "membership": "libraryIfFiltered",
+      "hidden": "leaveOutUnlessAsked",
+      "condition": "skip",
+      "dedupe": "added",
+      "total": "counted"
+    },
+    "suggested": {
+      "order": "givenIfManual"
+    }
+  },
+  "clock": {
+    "now": 1773099000000,
+    "offsetMinutes": -300
+  },
+  "cases": [
+    {
+      "name": "a board keeps every item when the world names no hidden field",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "sprint",
+          "family": "board",
+          "items": ["t-108", "t-103", "t-105"]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": ["t-108", "t-103", "t-105"],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a project's child filter leaves out what fails it or is unknown",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "sprint",
+          "family": "project",
+          "items": ["t-108", "t-103", "t-105", "t-107", "t-110"],
+          "childFilter": {
+            "field": "blocked",
+            "operator": "equals",
+            "value": false
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": ["t-105", "t-110"],
+        "total": 2,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a filter orders what passes by its own sort",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "done",
+            "operator": "equals",
+            "value": false
+          },
+          "sort": {
+            "keys": "points",
+            "reverse": true
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": ["t-104", "t-108", "t-105", "t-103", "t-102"],
+        "total": 5,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a filter's total is counted before the limit",
+      "resolve": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "done",
+            "operator": "equals",
+            "value": false
+          },
+          "sort": {
+            "keys": "points",
+            "reverse": true
+          }
+        },
+        "limit": 3,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": ["t-104", "t-108", "t-105"],
+        "total": 5,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a suggested source's condition is unknown for an item outside the library",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "mine",
+          "family": "suggested",
+          "items": ["t-110", "t-105", "t-999", "t-101"],
+          "condition": {
+            "field": "owner",
+            "operator": "isAnyOf",
+            "value": ["design", "research"]
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": ["t-110", "t-105"],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "an imported source gives each item once when no field marks added items",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "inbox",
+          "family": "imported",
+          "items": ["t-105", "t-105", "t-101"]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": ["t-105", "t-101"],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "the items hidden from a view are left out, of the total too",
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 20,
+        "hidden": ["t-105", "t-101"],
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": ["t-108", "t-102", "t-107", "t-103", "t-110", "t-104"],
+        "total": 6,
+        "state": "ready"
+      }
+    }
+  ]
+}

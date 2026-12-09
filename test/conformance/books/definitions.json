@@ -1,0 +1,1817 @@
+{
+  "format": 1,
+  "clock": {
+    "now": 1792065600000,
+    "offsetMinutes": 0
+  },
+  "definitions": {
+    "filters": {
+      "short": {
+        "condition": {
+          "field": "pages",
+          "operator": "lessThan",
+          "value": {
+            "option": "pages",
+            "default": 100
+          }
+        }
+      },
+      "in-format": {
+        "condition": {
+          "field": "format",
+          "operator": "isAnyOf",
+          "value": {
+            "option": "format"
+          }
+        }
+      },
+      "titled": {
+        "condition": {
+          "field": "title",
+          "operator": "startsWith",
+          "value": {
+            "option": "prefix",
+            "default": "m"
+          }
+        }
+      },
+      "sized": {
+        "condition": {
+          "field": "pages",
+          "operator": "greaterThanOrEqual",
+          "value": {
+            "option": "size",
+            "map": {
+              "small": 0,
+              "medium": 200,
+              "large": 400
+            }
+          }
+        }
+      },
+      "in-kinds": {
+        "condition": {
+          "field": "format",
+          "operator": "isAnyOf",
+          "value": {
+            "option": "kinds",
+            "map": {
+              "print": "paper",
+              "screen": "digital",
+              "sound": "audio"
+            }
+          }
+        }
+      },
+      "over-hundreds": {
+        "condition": {
+          "field": "pages",
+          "operator": "greaterThan",
+          "value": {
+            "option": "hundreds",
+            "times": 100
+          }
+        }
+      },
+      "opened-lately": {
+        "condition": {
+          "field": "opened",
+          "operator": "greaterThan",
+          "value": {
+            "secondsAgo": 90
+          }
+        }
+      },
+      "opened-since": {
+        "condition": {
+          "field": "opened",
+          "operator": "greaterThan",
+          "value": {
+            "secondsAgo": {
+              "option": "seconds"
+            }
+          }
+        }
+      },
+      "pages-from": {
+        "condition": {
+          "field": "pages",
+          "operator": "between",
+          "value": [
+            {
+              "option": "low",
+              "default": 0
+            },
+            {
+              "option": "high"
+            }
+          ]
+        }
+      },
+      "on-shelf": {
+        "condition": {
+          "field": "shelf",
+          "operator": "contains",
+          "value": {
+            "option": "text"
+          },
+          "negate": true,
+          "matchCase": true,
+          "matchMarks": false,
+          "unknownAs": "none",
+          "ifUnknown": false
+        }
+      },
+      "at-hours": {
+        "condition": {
+          "clock": "hour",
+          "operator": "within",
+          "value": [
+            {
+              "option": "from",
+              "default": 9
+            },
+            {
+              "option": "to",
+              "default": 17
+            }
+          ],
+          "negate": true
+        }
+      },
+      "short-unfinished": {
+        "condition": {
+          "match": "all",
+          "conditions": [
+            {
+              "field": "pages",
+              "operator": "lessThan",
+              "value": {
+                "option": "pages",
+                "default": 100
+              }
+            },
+            {
+              "field": "finished",
+              "operator": "equals",
+              "value": false
+            }
+          ]
+        }
+      },
+      "custom": {
+        "condition": {
+          "match": "any",
+          "conditions": {
+            "option": "rules"
+          }
+        }
+      },
+      "in-genres": {
+        "condition": {
+          "match": "all",
+          "conditions": {
+            "option": "genres",
+            "each": {
+              "field": "genres",
+              "operator": "has"
+            }
+          }
+        }
+      },
+      "in-ranges": {
+        "condition": {
+          "match": "any",
+          "conditions": {
+            "option": "ranges",
+            "each": {
+              "field": "pages",
+              "operator": "between",
+              "value": [
+                {
+                  "member": "from"
+                },
+                {
+                  "member": "to"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "each-under": {
+        "condition": {
+          "match": "any",
+          "conditions": {
+            "option": "marks",
+            "each": {
+              "field": "pages",
+              "operator": "lessThan",
+              "value": {
+                "option": "pages",
+                "default": 100
+              }
+            }
+          }
+        }
+      },
+      "each-under-bare": {
+        "condition": {
+          "match": "any",
+          "conditions": {
+            "option": "marks",
+            "each": {
+              "field": "pages",
+              "operator": "lessThan",
+              "value": {
+                "option": "pages"
+              }
+            }
+          }
+        }
+      },
+      "shelf-like": {
+        "condition": {
+          "field": "shelf",
+          "operator": "matches",
+          "value": {
+            "option": "pattern"
+          }
+        }
+      },
+      "shelf-like-or-none": {
+        "condition": {
+          "field": "shelf",
+          "operator": "matches",
+          "value": {
+            "option": "pattern"
+          },
+          "unknownAs": "none"
+        }
+      },
+      "anything": {
+        "condition": {
+          "match": "all",
+          "conditions": []
+        }
+      },
+      "nothing": {
+        "condition": {
+          "match": "all",
+          "conditions": [],
+          "negate": true
+        }
+      },
+      "never": {
+        "condition": {
+          "match": "any",
+          "conditions": []
+        }
+      },
+      "always": {
+        "condition": {
+          "match": "any",
+          "conditions": [],
+          "negate": true
+        }
+      },
+      "done-never": {
+        "condition": {
+          "match": "all",
+          "conditions": [
+            {
+              "match": "any",
+              "conditions": []
+            },
+            {
+              "field": "finished",
+              "operator": "equals",
+              "value": true
+            }
+          ]
+        }
+      },
+      "done-or-anything": {
+        "condition": {
+          "match": "any",
+          "conditions": [
+            {
+              "match": "all",
+              "conditions": []
+            },
+            {
+              "field": "finished",
+              "operator": "equals",
+              "value": true
+            }
+          ]
+        }
+      },
+      "done-plus": {
+        "condition": {
+          "match": "all",
+          "conditions": [
+            {
+              "match": "all",
+              "conditions": []
+            },
+            {
+              "field": "finished",
+              "operator": "equals",
+              "value": true
+            }
+          ]
+        }
+      },
+      "short-or-done": {
+        "condition": {
+          "match": "any",
+          "conditions": [
+            {
+              "field": "pages",
+              "operator": "lessThan",
+              "value": {
+                "option": "pages"
+              }
+            },
+            {
+              "field": "finished",
+              "operator": "equals",
+              "value": true
+            }
+          ]
+        }
+      },
+      "scored": {
+        "condition": {
+          "match": "weighted",
+          "conditions": [
+            {
+              "field": "finished",
+              "operator": "equals",
+              "value": true
+            },
+            {
+              "field": "pages",
+              "operator": "lessThan",
+              "value": 300
+            },
+            {
+              "match": "all",
+              "conditions": []
+            }
+          ],
+          "weights": {
+            "option": "weights"
+          },
+          "threshold": {
+            "option": "needed",
+            "default": 2
+          }
+        }
+      },
+      "scored-plain": {
+        "condition": {
+          "match": "weighted",
+          "conditions": [
+            {
+              "field": "finished",
+              "operator": "equals",
+              "value": true
+            },
+            {
+              "field": "pages",
+              "operator": "lessThan",
+              "value": 300
+            },
+            {
+              "match": "any",
+              "conditions": []
+            }
+          ],
+          "weights": [2],
+          "threshold": {
+            "option": "needed"
+          }
+        }
+      },
+      "settled": {
+        "condition": {
+          "match": "weighted",
+          "conditions": [
+            {
+              "match": "all",
+              "conditions": []
+            },
+            {
+              "match": "any",
+              "conditions": []
+            }
+          ],
+          "weights": [2, 5],
+          "threshold": {
+            "option": "needed",
+            "default": 2
+          }
+        }
+      },
+      "by-state": {
+        "condition": {
+          "option": "state",
+          "cases": {
+            "2": {
+              "field": "pages",
+              "operator": "greaterThan",
+              "value": 200
+            },
+            "done": {
+              "field": "finished",
+              "operator": "equals",
+              "value": true
+            },
+            "open": {
+              "field": "finished",
+              "operator": "equals",
+              "value": false
+            }
+          },
+          "ifMissing": {
+            "field": "progress",
+            "operator": "equals",
+            "value": 100
+          },
+          "ifEmpty": {
+            "field": "progress",
+            "operator": "equals",
+            "value": 0
+          },
+          "otherwise": {
+            "field": "pages",
+            "operator": "isKnown"
+          }
+        }
+      },
+      "by-state-bare": {
+        "condition": {
+          "option": "state",
+          "cases": {
+            "done": {
+              "field": "finished",
+              "operator": "equals",
+              "value": true
+            }
+          }
+        }
+      },
+      "short-or-unknown": {
+        "joined": true,
+        "condition": {
+          "field": "pages",
+          "operator": "lessThan",
+          "value": 100,
+          "unknownAs": 0,
+          "ifUnknown": true
+        }
+      },
+      "counted": {
+        "condition": {
+          "match": "count",
+          "conditions": [
+            {
+              "field": "finished",
+              "operator": "equals",
+              "value": true
+            },
+            {
+              "field": "pages",
+              "operator": "lessThan",
+              "value": 300
+            },
+            {
+              "match": "all",
+              "conditions": []
+            }
+          ],
+          "atLeast": {
+            "option": "least",
+            "default": 1
+          },
+          "atMost": {
+            "option": "most",
+            "default": 3
+          }
+        }
+      },
+      "counted-plain": {
+        "condition": {
+          "match": "count",
+          "conditions": [
+            {
+              "field": "finished",
+              "operator": "equals",
+              "value": true
+            },
+            {
+              "match": "any",
+              "conditions": []
+            }
+          ],
+          "atLeast": {
+            "option": "least"
+          }
+        }
+      },
+      "counted-out": {
+        "condition": {
+          "match": "count",
+          "conditions": [
+            {
+              "match": "all",
+              "conditions": []
+            },
+            {
+              "match": "all",
+              "conditions": []
+            },
+            {
+              "match": "any",
+              "conditions": []
+            }
+          ],
+          "atLeast": {
+            "option": "least",
+            "default": 2
+          },
+          "atMost": {
+            "option": "most",
+            "default": 2
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "every filter condition is read, at any depth, and the rest is left as it is",
+      "expand": {
+        "match": "all",
+        "conditions": [
+          {
+            "filter": "short"
+          },
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "match": "any",
+            "conditions": [
+              {
+                "filter": "short",
+                "options": {
+                  "pages": 200
+                }
+              },
+              {
+                "clock": "hour",
+                "operator": "isAnyOf",
+                "value": [12]
+              },
+              {
+                "match": "all",
+                "conditions": [
+                  {
+                    "filter": "short",
+                    "options": {
+                      "pages": 300
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 100
+          },
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "match": "any",
+            "conditions": [
+              {
+                "field": "pages",
+                "operator": "lessThan",
+                "value": 200
+              },
+              {
+                "clock": "hour",
+                "operator": "isAnyOf",
+                "value": [12]
+              },
+              {
+                "match": "all",
+                "conditions": [
+                  {
+                    "field": "pages",
+                    "operator": "lessThan",
+                    "value": 300
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a type no definition holds stays as stored",
+      "expand": {
+        "filter": "lost",
+        "options": {
+          "pages": 1
+        }
+      },
+      "expect": {
+        "filter": "lost",
+        "options": {
+          "pages": 1
+        }
+      }
+    },
+    {
+      "name": "a missing option without a default leaves the condition as stored",
+      "expand": {
+        "filter": "in-format"
+      },
+      "expect": {
+        "filter": "in-format"
+      }
+    },
+    {
+      "name": "on a joined result a type not marked for it stays as stored",
+      "joined": true,
+      "expand": {
+        "filter": "short"
+      },
+      "expect": {
+        "filter": "short"
+      }
+    },
+    {
+      "name": "an option reads as stored, or as its default when missing or of another kind",
+      "expand": {
+        "match": "any",
+        "conditions": [
+          {
+            "filter": "titled",
+            "options": {
+              "prefix": "b"
+            }
+          },
+          {
+            "filter": "titled"
+          },
+          {
+            "filter": "titled",
+            "options": {
+              "prefix": null
+            }
+          },
+          {
+            "filter": "titled",
+            "options": {
+              "prefix": 7
+            }
+          }
+        ]
+      },
+      "expect": {
+        "match": "any",
+        "conditions": [
+          {
+            "field": "title",
+            "operator": "startsWith",
+            "value": "b"
+          },
+          {
+            "field": "title",
+            "operator": "startsWith",
+            "value": "m"
+          },
+          {
+            "field": "title",
+            "operator": "startsWith",
+            "value": "m"
+          },
+          {
+            "field": "title",
+            "operator": "startsWith",
+            "value": "m"
+          }
+        ]
+      }
+    },
+    {
+      "name": "against a numeric default a stored value converts to a number",
+      "expand": {
+        "match": "any",
+        "conditions": [
+          {
+            "filter": "short",
+            "options": {
+              "pages": "20"
+            }
+          },
+          {
+            "filter": "short",
+            "options": {
+              "pages": ""
+            }
+          },
+          {
+            "filter": "short",
+            "options": {
+              "pages": []
+            }
+          },
+          {
+            "filter": "short",
+            "options": {
+              "pages": true
+            }
+          },
+          {
+            "filter": "short",
+            "options": {
+              "pages": "abc"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "match": "any",
+        "conditions": [
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 20
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 0
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 0
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 1
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 100
+          }
+        ]
+      }
+    },
+    {
+      "name": "a table and a factor read the stored value",
+      "expand": {
+        "match": "all",
+        "conditions": [
+          {
+            "filter": "sized",
+            "options": {
+              "size": "medium"
+            }
+          },
+          {
+            "filter": "in-kinds",
+            "options": {
+              "kinds": ["print", "sound"]
+            }
+          },
+          {
+            "filter": "over-hundreds",
+            "options": {
+              "hundreds": 2
+            }
+          },
+          {
+            "filter": "over-hundreds",
+            "options": {
+              "hundreds": "3"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "pages",
+            "operator": "greaterThanOrEqual",
+            "value": 200
+          },
+          {
+            "field": "format",
+            "operator": "isAnyOf",
+            "value": ["paper", "audio"]
+          },
+          {
+            "field": "pages",
+            "operator": "greaterThan",
+            "value": 200
+          },
+          {
+            "field": "pages",
+            "operator": "greaterThan",
+            "value": 300
+          }
+        ]
+      }
+    },
+    {
+      "name": "a value its table lacks, and a flag or a text under a factor, stay as stored",
+      "expand": {
+        "match": "any",
+        "conditions": [
+          {
+            "filter": "sized",
+            "options": {
+              "size": "huge"
+            }
+          },
+          {
+            "filter": "over-hundreds",
+            "options": {
+              "hundreds": true
+            }
+          },
+          {
+            "filter": "over-hundreds",
+            "options": {
+              "hundreds": "many"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "match": "any",
+        "conditions": [
+          {
+            "filter": "sized",
+            "options": {
+              "size": "huge"
+            }
+          },
+          {
+            "filter": "over-hundreds",
+            "options": {
+              "hundreds": true
+            }
+          },
+          {
+            "filter": "over-hundreds",
+            "options": {
+              "hundreds": "many"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a time some seconds ago counts from the clock's current second",
+      "clock": {
+        "now": 1792065600750,
+        "offsetMinutes": 0
+      },
+      "expand": {
+        "match": "any",
+        "conditions": [
+          {
+            "filter": "opened-lately"
+          },
+          {
+            "filter": "opened-since",
+            "options": {
+              "seconds": 3600
+            }
+          },
+          {
+            "filter": "opened-since",
+            "options": {
+              "seconds": "90"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "match": "any",
+        "conditions": [
+          {
+            "field": "opened",
+            "operator": "greaterThan",
+            "value": 1792065510000
+          },
+          {
+            "field": "opened",
+            "operator": "greaterThan",
+            "value": 1792062000000
+          },
+          {
+            "filter": "opened-since",
+            "options": {
+              "seconds": "90"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a time some seconds ago is compared as any other time",
+      "evaluate": {
+        "filter": "opened-lately"
+      },
+      "expect": {
+        "true": [9, 14],
+        "false": [12, 3, 5, 2, 10],
+        "unknown": [7, 1, 8]
+      }
+    },
+    {
+      "name": "a list with an option it cannot read is unreadable",
+      "expand": {
+        "match": "any",
+        "conditions": [
+          {
+            "filter": "pages-from",
+            "options": {
+              "high": 300
+            }
+          },
+          {
+            "filter": "pages-from"
+          }
+        ]
+      },
+      "expect": {
+        "match": "any",
+        "conditions": [
+          {
+            "field": "pages",
+            "operator": "between",
+            "value": [0, 300]
+          },
+          {
+            "filter": "pages-from"
+          }
+        ]
+      }
+    },
+    {
+      "name": "one value given to a list operator reads as a list of one",
+      "expand": {
+        "filter": "in-format",
+        "options": {
+          "format": "audio"
+        }
+      },
+      "expect": {
+        "field": "format",
+        "operator": "isAnyOf",
+        "value": ["audio"]
+      }
+    },
+    {
+      "name": "a field definition keeps its flags, stand-in and answer",
+      "expand": {
+        "filter": "on-shelf",
+        "options": {
+          "text": "noir"
+        }
+      },
+      "expect": {
+        "field": "shelf",
+        "operator": "contains",
+        "value": "noir",
+        "negate": true,
+        "matchCase": true,
+        "matchMarks": false,
+        "unknownAs": "none",
+        "ifUnknown": false
+      }
+    },
+    {
+      "name": "a clock definition reads its value from the options",
+      "expand": {
+        "match": "any",
+        "conditions": [
+          {
+            "filter": "at-hours"
+          },
+          {
+            "filter": "at-hours",
+            "options": {
+              "from": 22,
+              "to": 2
+            }
+          }
+        ]
+      },
+      "expect": {
+        "match": "any",
+        "conditions": [
+          {
+            "clock": "hour",
+            "operator": "within",
+            "value": [9, 17],
+            "negate": true
+          },
+          {
+            "clock": "hour",
+            "operator": "within",
+            "value": [22, 2],
+            "negate": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "a group definition joins the definitions it lists",
+      "evaluate": {
+        "filter": "short-unfinished"
+      },
+      "expect": {
+        "true": [3, 2],
+        "false": [12, 7, 1, 9, 14, 10],
+        "unknown": [5, 8]
+      }
+    },
+    {
+      "name": "a group reads the conditions stored under an option through their definitions",
+      "expand": {
+        "filter": "custom",
+        "options": {
+          "rules": [
+            {
+              "filter": "short"
+            },
+            {
+              "field": "format",
+              "operator": "isAnyOf",
+              "value": ["audio"]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "match": "any",
+        "conditions": [
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 100
+          },
+          {
+            "field": "format",
+            "operator": "isAnyOf",
+            "value": ["audio"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a template without a value takes each member of a stored list as its value",
+      "expand": {
+        "filter": "in-genres",
+        "options": {
+          "genres": ["travel", "history"]
+        }
+      },
+      "expect": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "genres",
+            "operator": "has",
+            "value": "travel"
+          },
+          {
+            "field": "genres",
+            "operator": "has",
+            "value": "history"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a template reads the properties of each member",
+      "expand": {
+        "filter": "in-ranges",
+        "options": {
+          "ranges": [
+            {
+              "from": 0,
+              "to": 100
+            },
+            {
+              "from": 300,
+              "to": 400
+            }
+          ]
+        }
+      },
+      "expect": {
+        "match": "any",
+        "conditions": [
+          {
+            "field": "pages",
+            "operator": "between",
+            "value": [0, 100]
+          },
+          {
+            "field": "pages",
+            "operator": "between",
+            "value": [300, 400]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a member that lacks a property the template reads fails and drops out of any",
+      "expand": {
+        "filter": "in-ranges",
+        "options": {
+          "ranges": [
+            {
+              "from": 0,
+              "to": 100
+            },
+            {
+              "from": 500
+            }
+          ]
+        }
+      },
+      "expect": {
+        "match": "any",
+        "conditions": [
+          {
+            "field": "pages",
+            "operator": "between",
+            "value": [0, 100]
+          }
+        ]
+      }
+    },
+    {
+      "name": "an option that holds no list gives a template no member",
+      "evaluate": {
+        "filter": "in-genres",
+        "options": {
+          "genres": "travel"
+        }
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a template reads no stored option, only its default",
+      "expand": {
+        "filter": "each-under",
+        "options": {
+          "marks": ["first", "second"],
+          "pages": 500
+        }
+      },
+      "expect": {
+        "match": "any",
+        "conditions": [
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 100
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 100
+          }
+        ]
+      }
+    },
+    {
+      "name": "a template whose option has no default fails each member",
+      "evaluate": {
+        "filter": "each-under-bare",
+        "options": {
+          "marks": ["first"],
+          "pages": 500
+        }
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a stored pattern that does not compile is kept as stored",
+      "expand": {
+        "filter": "shelf-like",
+        "options": {
+          "pattern": "("
+        }
+      },
+      "expect": {
+        "field": "shelf",
+        "operator": "matches",
+        "value": "("
+      }
+    },
+    {
+      "name": "a pattern that does not compile passes no item",
+      "evaluate": {
+        "filter": "shelf-like",
+        "options": {
+          "pattern": "("
+        }
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "a pattern that does not compile passes no text stand-in either",
+      "evaluate": {
+        "filter": "shelf-like-or-none",
+        "options": {
+          "pattern": "("
+        }
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "negated, a pattern that does not compile still passes no item",
+      "evaluate": {
+        "filter": "shelf-like",
+        "options": {
+          "pattern": "("
+        },
+        "negate": true
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "an all definition without members passes",
+      "evaluate": {
+        "filter": "anything"
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a negated all definition without members fails",
+      "evaluate": {
+        "filter": "nothing"
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "an any definition without members fails",
+      "evaluate": {
+        "filter": "never"
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a negated any definition without members passes",
+      "evaluate": {
+        "filter": "always"
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "an all definition with a member that always fails fails",
+      "evaluate": {
+        "filter": "done-never"
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "an any definition with a member that always passes passes",
+      "evaluate": {
+        "filter": "done-or-anything"
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a member that always passes drops out of an all definition",
+      "expand": {
+        "filter": "done-plus"
+      },
+      "expect": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "a group definition with an unreadable member is unreadable",
+      "expand": {
+        "filter": "short-or-done"
+      },
+      "expect": {
+        "filter": "short-or-done"
+      }
+    },
+    {
+      "name": "a member that always passes lowers a weighted definition's threshold",
+      "expand": {
+        "filter": "scored",
+        "options": {
+          "weights": [2, "1", 3],
+          "needed": 4
+        }
+      },
+      "expect": {
+        "match": "weighted",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          }
+        ],
+        "weights": [2, 1],
+        "threshold": 1
+      }
+    },
+    {
+      "name": "a threshold stored as text counts against a numeric default",
+      "expand": {
+        "filter": "scored",
+        "options": {
+          "weights": [2, 1, 1],
+          "needed": "3"
+        }
+      },
+      "expect": {
+        "match": "weighted",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          }
+        ],
+        "weights": [2, 1],
+        "threshold": 2
+      }
+    },
+    {
+      "name": "without a default a threshold stored as text reads as one",
+      "expand": {
+        "match": "any",
+        "conditions": [
+          {
+            "filter": "scored-plain",
+            "options": {
+              "needed": "3"
+            }
+          },
+          {
+            "filter": "scored-plain",
+            "options": {
+              "needed": 3
+            }
+          }
+        ]
+      },
+      "expect": {
+        "match": "any",
+        "conditions": [
+          {
+            "match": "weighted",
+            "conditions": [
+              {
+                "field": "finished",
+                "operator": "equals",
+                "value": true
+              },
+              {
+                "field": "pages",
+                "operator": "lessThan",
+                "value": 300
+              }
+            ],
+            "weights": [2, 1],
+            "threshold": 1
+          },
+          {
+            "match": "weighted",
+            "conditions": [
+              {
+                "field": "finished",
+                "operator": "equals",
+                "value": true
+              },
+              {
+                "field": "pages",
+                "operator": "lessThan",
+                "value": 300
+              }
+            ],
+            "weights": [2, 1],
+            "threshold": 3
+          }
+        ]
+      }
+    },
+    {
+      "name": "a weighted definition whose threshold cannot be read is unreadable",
+      "expand": {
+        "filter": "scored-plain"
+      },
+      "expect": {
+        "filter": "scored-plain"
+      }
+    },
+    {
+      "name": "a weighted definition left without members passes at a threshold of zero",
+      "evaluate": {
+        "filter": "settled"
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a weighted definition left without members fails above zero",
+      "evaluate": {
+        "filter": "settled",
+        "options": {
+          "needed": 3
+        }
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a member that always passes lowers both bounds of a count definition",
+      "expand": {
+        "filter": "counted",
+        "options": {
+          "least": 2,
+          "most": 2
+        }
+      },
+      "expect": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          }
+        ],
+        "atLeast": 1,
+        "atMost": 1
+      }
+    },
+    {
+      "name": "a count definition passes the items whose count is within its bounds",
+      "evaluate": {
+        "filter": "counted",
+        "options": {
+          "least": 2,
+          "most": 2
+        }
+      },
+      "expect": {
+        "true": [12, 3, 7, 2],
+        "false": [9, 14, 10],
+        "unknown": [1, 5, 8]
+      }
+    },
+    {
+      "name": "a member that always fails drops out of a count definition",
+      "expand": {
+        "filter": "counted-plain",
+        "options": {
+          "least": 1
+        }
+      },
+      "expect": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          }
+        ],
+        "atLeast": 1
+      }
+    },
+    {
+      "name": "a count definition whose bound cannot be read is unreadable",
+      "expand": {
+        "filter": "counted-plain"
+      },
+      "expect": {
+        "filter": "counted-plain"
+      }
+    },
+    {
+      "name": "a count definition whose stored bound is no whole number is unknown for every item",
+      "evaluate": {
+        "filter": "counted",
+        "options": {
+          "least": 1.5
+        }
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "a count definition left without members passes when zero is within what is left",
+      "evaluate": {
+        "filter": "counted-out"
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a count definition left without members fails when zero is outside what is left",
+      "evaluate": {
+        "filter": "counted-out",
+        "options": {
+          "least": 3,
+          "most": 3
+        }
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a choice reads the branch for its option's value",
+      "expand": {
+        "match": "any",
+        "conditions": [
+          {
+            "filter": "by-state",
+            "options": {
+              "state": "done"
+            }
+          },
+          {
+            "filter": "by-state",
+            "options": {}
+          },
+          {
+            "filter": "by-state",
+            "options": {
+              "state": ""
+            }
+          },
+          {
+            "filter": "by-state",
+            "options": {
+              "state": []
+            }
+          },
+          {
+            "filter": "by-state",
+            "options": {
+              "state": "other"
+            }
+          },
+          {
+            "filter": "by-state",
+            "options": {
+              "state": ["done"]
+            }
+          },
+          {
+            "filter": "by-state",
+            "options": {
+              "state": 2
+            }
+          },
+          {
+            "filter": "by-state",
+            "options": {
+              "state": {
+                "done": true
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "match": "any",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "progress",
+            "operator": "equals",
+            "value": 100
+          },
+          {
+            "field": "progress",
+            "operator": "equals",
+            "value": 0
+          },
+          {
+            "field": "progress",
+            "operator": "equals",
+            "value": 0
+          },
+          {
+            "field": "pages",
+            "operator": "isKnown"
+          },
+          {
+            "field": "pages",
+            "operator": "isKnown"
+          },
+          {
+            "field": "pages",
+            "operator": "greaterThan",
+            "value": 200
+          },
+          {
+            "field": "pages",
+            "operator": "isKnown"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a choice without a branch that applies passes",
+      "evaluate": {
+        "filter": "by-state-bare",
+        "options": {
+          "state": "other"
+        }
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a negated filter condition negates its whole reading",
+      "evaluate": {
+        "filter": "short",
+        "negate": true
+      },
+      "expect": {
+        "true": [12, 7, 9, 14, 10],
+        "false": [3, 2],
+        "unknown": [1, 5, 8]
+      }
+    },
+    {
+      "name": "a negated filter condition negates the group it reads as",
+      "expand": {
+        "filter": "short-unfinished",
+        "negate": true
+      },
+      "expect": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 100
+          },
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": false
+          }
+        ],
+        "negate": true
+      }
+    },
+    {
+      "name": "a reading keeps its stand-in and answer off a joined result",
+      "expand": {
+        "filter": "short-or-unknown"
+      },
+      "expect": {
+        "field": "pages",
+        "operator": "lessThan",
+        "value": 100,
+        "unknownAs": 0,
+        "ifUnknown": true
+      }
+    },
+    {
+      "name": "on a joined result a reading drops its stand-in and answer",
+      "joined": true,
+      "expand": {
+        "filter": "short-or-unknown"
+      },
+      "expect": {
+        "field": "pages",
+        "operator": "lessThan",
+        "value": 100
+      }
+    }
+  ]
+}

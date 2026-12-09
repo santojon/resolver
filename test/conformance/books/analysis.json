@@ -1,0 +1,481 @@
+{
+  "format": 1,
+  "families": {
+    "catalog": {
+      "membership": "library"
+    },
+    "series": {
+      "membership": "libraryIfFiltered",
+      "hidden": "leaveOutUnlessAsked",
+      "condition": "skip",
+      "dedupe": "added",
+      "total": "counted"
+    }
+  },
+  "clock": {
+    "now": 1792065600000,
+    "offsetMinutes": 0
+  },
+  "cases": [
+    {
+      "name": "each list names a thing once in code-unit order",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "condition": {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "pages",
+                "operator": "isKnown"
+              },
+              {
+                "field": "title",
+                "operator": "isKnown"
+              },
+              {
+                "field": "pages",
+                "operator": "isKnown"
+              },
+              {
+                "filter": "b"
+              },
+              {
+                "filter": "a"
+              },
+              {
+                "filter": "b"
+              }
+            ]
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1,
+        "sort": {
+          "keys": ["zeta", "alpha", "zeta", "pages"]
+        }
+      },
+      "expect": {
+        "fields": ["pages", "title"],
+        "orders": ["alpha", "zeta"],
+        "filters": ["a", "b"],
+        "sorts": [],
+        "clock": []
+      }
+    },
+    {
+      "name": "every place a condition sits is read, a definition's fields included",
+      "dependencies": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "childFilter": {
+            "field": "shelf",
+            "operator": "isKnown"
+          },
+          "joinedFilter": {
+            "field": "bought",
+            "operator": "isKnown"
+          },
+          "children": [
+            {
+              "source": {
+                "kind": "composite",
+                "combine": "union",
+                "children": [
+                  {
+                    "source": {
+                      "kind": "provided",
+                      "id": "picks",
+                      "family": "catalog",
+                      "condition": {
+                        "field": "opened",
+                        "operator": "isKnown"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "others",
+                "family": "catalog",
+                "childFilter": {
+                  "filter": "twice"
+                }
+              }
+            }
+          ]
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "definitions": {
+        "filters": {
+          "twice": {
+            "condition": {
+              "match": "all",
+              "conditions": [
+                {
+                  "field": "pages",
+                  "operator": "isKnown"
+                },
+                {
+                  "field": "finished",
+                  "operator": "isKnown"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "fields": ["bought", "finished", "opened", "pages", "shelf"],
+        "orders": [],
+        "filters": ["twice"],
+        "sorts": [],
+        "clock": []
+      }
+    },
+    {
+      "name": "undeclared fields, sorted fields and the parts of a sort definition are read",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "condition": {
+            "field": "author",
+            "operator": "isKnown"
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1,
+        "sort": {
+          "keys": ["mine", "title"]
+        }
+      },
+      "definitions": {
+        "sorts": {
+          "mine": {
+            "parts": [
+              {
+                "field": "progress"
+              },
+              {
+                "condition": {
+                  "field": "finished",
+                  "operator": "equals",
+                  "value": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "fields": ["author", "finished", "progress", "title"],
+        "orders": [],
+        "filters": [],
+        "sorts": ["mine"],
+        "clock": []
+      }
+    },
+    {
+      "name": "a series reads the name and hidden roles",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "shelf",
+          "family": "series"
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "fields": ["archived", "title"],
+        "orders": [],
+        "filters": [],
+        "sorts": [],
+        "clock": []
+      }
+    },
+    {
+      "name": "a series that keeps hidden items reads no hidden role",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "shelf",
+          "family": "series",
+          "keepsHidden": true
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "fields": ["title"],
+        "orders": [],
+        "filters": [],
+        "sorts": [],
+        "clock": []
+      }
+    },
+    {
+      "name": "a key nothing else holds is a provider order whether or not the request carries it",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog"
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1,
+        "sort": {
+          "keys": ["random", "mine", "pages", "rank"]
+        }
+      },
+      "definitions": {
+        "sorts": {
+          "mine": {
+            "parts": []
+          }
+        }
+      },
+      "expect": {
+        "fields": ["pages"],
+        "orders": ["rank"],
+        "filters": [],
+        "sorts": ["mine"],
+        "clock": []
+      }
+    },
+    {
+      "name": "a clock condition reads both clock members",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "condition": {
+            "clock": "hour",
+            "operator": "isAnyOf",
+            "value": [9]
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "fields": [],
+        "orders": [],
+        "filters": [],
+        "sorts": [],
+        "clock": ["now", "offsetMinutes"]
+      }
+    },
+    {
+      "name": "a day bound on a date reads only the offset",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "condition": {
+            "field": "bought",
+            "operator": "before",
+            "value": "2026-01-01"
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "fields": ["bought"],
+        "orders": [],
+        "filters": [],
+        "sorts": [],
+        "clock": ["offsetMinutes"]
+      }
+    },
+    {
+      "name": "a datetime against a constant reads no clock member",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "condition": {
+            "field": "opened",
+            "operator": "lessThan",
+            "value": 1792065600000
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "fields": ["opened"],
+        "orders": [],
+        "filters": [],
+        "sorts": [],
+        "clock": []
+      }
+    },
+    {
+      "name": "an unread filter type names nothing of its definition",
+      "dependencies": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "condition": {
+            "match": "all",
+            "conditions": [
+              {
+                "filter": "nowhere"
+              },
+              {
+                "filter": "needs"
+              }
+            ]
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "definitions": {
+        "filters": {
+          "needs": {
+            "condition": {
+              "field": "pages",
+              "operator": "lessThan",
+              "value": {
+                "option": "most"
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "fields": [],
+        "orders": [],
+        "filters": ["needs", "nowhere"],
+        "sorts": [],
+        "clock": []
+      }
+    },
+    {
+      "name": "an hour condition holds until the next hour start that changes it",
+      "holdsUntil": {
+        "clock": "hour",
+        "operator": "isAnyOf",
+        "value": [12]
+      },
+      "item": 12,
+      "expect": {
+        "kind": "changes",
+        "at": 1792069200000
+      }
+    },
+    {
+      "name": "a change past the last hour compared gives the horizon",
+      "holdsUntil": {
+        "clock": "day",
+        "operator": "isAnyOf",
+        "value": ["10-24"]
+      },
+      "item": 12,
+      "expect": {
+        "kind": "horizon",
+        "at": 1792756800000
+      }
+    },
+    {
+      "name": "a condition that does not read now holds always",
+      "holdsUntil": {
+        "field": "pages",
+        "operator": "greaterThan",
+        "value": 100
+      },
+      "item": 12,
+      "expect": {
+        "kind": "always"
+      }
+    },
+    {
+      "name": "weekdays that repeat each week hold always",
+      "holdsUntil": {
+        "clock": "weekday",
+        "operator": "isAnyOf",
+        "value": [0, 1, 2, 3, 4, 5, 6]
+      },
+      "item": 12,
+      "expect": {
+        "kind": "always"
+      }
+    },
+    {
+      "name": "a day count holds until the local midnight it ends at",
+      "holdsUntil": {
+        "field": "bought",
+        "operator": "withinLastDays",
+        "value": 7
+      },
+      "item": 3,
+      "expect": {
+        "kind": "changes",
+        "at": 1792108800000
+      }
+    },
+    {
+      "name": "a time some seconds ago moves with the clock when read through the definitions",
+      "holdsUntil": {
+        "filter": "lately"
+      },
+      "item": 12,
+      "definitions": {
+        "filters": {
+          "lately": {
+            "condition": {
+              "field": "opened",
+              "operator": "greaterThan",
+              "value": {
+                "secondsAgo": 10800
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "kind": "changes",
+        "at": 1792069200000
+      }
+    },
+    {
+      "name": "a condition read beforehand holds always",
+      "holdsUntil": {
+        "field": "opened",
+        "operator": "greaterThan",
+        "value": 1792054800000
+      },
+      "item": 12,
+      "expect": {
+        "kind": "always"
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 // A random order that is a function of its seed, the view and the set of items, so the same inputs
 // always give the same shuffle.
-import type { ItemId } from "./types";
+import type { AnyId } from "./snapshot-types";
 
 function hash(text: string, start = 0x811c9dc5): number {
   let h = start;
@@ -23,12 +23,23 @@ function generator(seed: number): () => number {
   };
 }
 
-export function seededShuffle(ids: readonly ItemId[], seed: number, viewId: string): ItemId[] {
-  const out = [...ids].sort((a, b) => a - b);
-  const next = generator(hash(`${viewId}\u0000${out.join(",")}`, hash(String(seed))));
+/** Numbers by value and texts by code unit. */
+export const ascending = (a: AnyId, b: AnyId): number => (a < b ? -1 : a > b ? 1 : 0);
+
+// A text enters as its JSON text, so the ids `a,b` and the ids `a` and `b` never hash alike.
+const written = (id: AnyId): string => (typeof id === "string" ? JSON.stringify(id) : String(id));
+
+export function seededShuffle<Id extends AnyId>(
+  ids: readonly Id[],
+  seed: number,
+  viewId: string,
+): Id[] {
+  const out = [...ids].sort(ascending);
+  const line = out.map(written).join(",");
+  const next = generator(hash(`${viewId}\u0000${line}`, hash(String(seed))));
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(next() * (i + 1));
-    [out[i], out[j]] = [out[j] as ItemId, out[i] as ItemId];
+    [out[i], out[j]] = [out[j] as Id, out[i] as Id];
   }
   return out;
 }

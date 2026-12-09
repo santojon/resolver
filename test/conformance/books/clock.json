@@ -1,0 +1,684 @@
+{
+  "format": 1,
+  "clock": {
+    "now": 1792065600000,
+    "offsetMinutes": 0
+  },
+  "cases": [
+    {
+      "name": "the hour is one of a list",
+      "evaluate": {
+        "clock": "hour",
+        "operator": "isAnyOf",
+        "value": [9, 12]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "the hour is read in local time",
+      "clock": {
+        "now": 1792065600000,
+        "offsetMinutes": 330
+      },
+      "evaluate": {
+        "clock": "hour",
+        "operator": "isAnyOf",
+        "value": [17]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "the weekday counts from Sunday as zero",
+      "evaluate": {
+        "clock": "weekday",
+        "operator": "isAnyOf",
+        "value": [4]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "past local midnight the weekday is the next one",
+      "clock": {
+        "now": 1792065600000,
+        "offsetMinutes": 840
+      },
+      "evaluate": {
+        "clock": "weekday",
+        "operator": "isAnyOf",
+        "value": [4]
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "the month counts from one",
+      "evaluate": {
+        "clock": "month",
+        "operator": "isAnyOf",
+        "value": [10]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "the month is local too",
+      "clock": {
+        "now": 1793487600000,
+        "offsetMinutes": 120
+      },
+      "evaluate": {
+        "clock": "month",
+        "operator": "isAnyOf",
+        "value": [11]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "the day is a text of month and day",
+      "evaluate": {
+        "clock": "day",
+        "operator": "isAnyOf",
+        "value": ["10-15"]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "the day is local too",
+      "clock": {
+        "now": 1792065600000,
+        "offsetMinutes": 840
+      },
+      "evaluate": {
+        "clock": "day",
+        "operator": "isAnyOf",
+        "value": ["10-16"]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "an hour written as text is not the hour",
+      "evaluate": {
+        "clock": "hour",
+        "operator": "isAnyOf",
+        "value": ["12"]
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of hours holds the hours inside it",
+      "evaluate": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [9, 17]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of hours includes its first hour",
+      "clock": {
+        "now": 1792065600000,
+        "offsetMinutes": -180
+      },
+      "evaluate": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [9, 17]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of hours leaves its last hour out",
+      "clock": {
+        "now": 1792065600000,
+        "offsetMinutes": 300
+      },
+      "evaluate": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [9, 17]
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of hours past midnight leaves the day out",
+      "evaluate": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [22, 2]
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of hours past midnight holds the late hours",
+      "clock": {
+        "now": 1792065600000,
+        "offsetMinutes": 660
+      },
+      "evaluate": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [22, 2]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of hours past midnight holds the early hours",
+      "clock": {
+        "now": 1792065600000,
+        "offsetMinutes": 780
+      },
+      "evaluate": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [22, 2]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of hours past midnight leaves its last hour out",
+      "clock": {
+        "now": 1792065600000,
+        "offsetMinutes": 840
+      },
+      "evaluate": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [22, 2]
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range from an hour to itself holds every hour",
+      "evaluate": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [5, 5]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of days includes its last day",
+      "evaluate": {
+        "clock": "day",
+        "operator": "within",
+        "value": ["10-01", "10-15"]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of days leaves the days before it out",
+      "evaluate": {
+        "clock": "day",
+        "operator": "within",
+        "value": ["10-16", "10-31"]
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of days past the new year leaves the autumn out",
+      "evaluate": {
+        "clock": "day",
+        "operator": "within",
+        "value": ["12-20", "01-05"]
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of days past the new year holds the first days of January",
+      "clock": {
+        "now": 1798977600000,
+        "offsetMinutes": 0
+      },
+      "evaluate": {
+        "clock": "day",
+        "operator": "within",
+        "value": ["12-20", "01-05"]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of weekdays leaves its last one out",
+      "evaluate": {
+        "clock": "weekday",
+        "operator": "within",
+        "value": [1, 4]
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of weekdays holds the ones before its last",
+      "evaluate": {
+        "clock": "weekday",
+        "operator": "within",
+        "value": [1, 5]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range from a weekday to itself holds every weekday",
+      "evaluate": {
+        "clock": "weekday",
+        "operator": "within",
+        "value": [2, 2]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of weekdays past Saturday holds the first ones",
+      "clock": {
+        "now": 1792065600000,
+        "offsetMinutes": 840
+      },
+      "evaluate": {
+        "clock": "weekday",
+        "operator": "within",
+        "value": [5, 1]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of months leaves its last one out",
+      "evaluate": {
+        "clock": "month",
+        "operator": "within",
+        "value": [9, 10]
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a range of months past December leaves the autumn out",
+      "evaluate": {
+        "clock": "month",
+        "operator": "within",
+        "value": [11, 2]
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "the ends of a range are not checked against the part",
+      "evaluate": {
+        "clock": "weekday",
+        "operator": "within",
+        "value": [-3, 99]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "any two texts make a range of days",
+      "evaluate": {
+        "clock": "day",
+        "operator": "within",
+        "value": ["10-01", "zz"]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a clock condition with another operator is unknown",
+      "evaluate": {
+        "clock": "hour",
+        "operator": "equals",
+        "value": 12
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "isAnyOf without a list is unknown",
+      "evaluate": {
+        "clock": "hour",
+        "operator": "isAnyOf",
+        "value": 12
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "a range with one end is unknown, negated or not",
+      "evaluate": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [9],
+        "negate": true
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "a range of hours with a text end is unknown",
+      "evaluate": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [9, "17"]
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "a range of days written as numbers is unknown",
+      "evaluate": {
+        "clock": "day",
+        "operator": "within",
+        "value": [1001, 1031]
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "a negated clock condition turns its answer around",
+      "evaluate": {
+        "clock": "hour",
+        "operator": "isAnyOf",
+        "value": [12],
+        "negate": true
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "the next change is the start of the hour a range ends at",
+      "nextChange": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [9, 17]
+      },
+      "item": 12,
+      "expect": 1792083600000
+    },
+    {
+      "name": "the next change is the start of a local hour",
+      "clock": {
+        "now": 1792065600000,
+        "offsetMinutes": 330
+      },
+      "nextChange": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [9, 17]
+      },
+      "item": 12,
+      "expect": 1792121400000
+    },
+    {
+      "name": "a condition a field already fails never changes",
+      "nextChange": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "clock": "hour",
+            "operator": "within",
+            "value": [9, 17]
+          }
+        ]
+      },
+      "item": 3,
+      "expect": null
+    },
+    {
+      "name": "a change from unknown to false is a change",
+      "nextChange": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "clock": "hour",
+            "operator": "within",
+            "value": [9, 17]
+          }
+        ]
+      },
+      "item": 8,
+      "expect": 1792083600000
+    },
+    {
+      "name": "the next weekday starts at local midnight",
+      "nextChange": {
+        "clock": "weekday",
+        "operator": "isAnyOf",
+        "value": [5]
+      },
+      "item": 12,
+      "expect": 1792108800000
+    },
+    {
+      "name": "a change 180 hours ahead is seen",
+      "nextChange": {
+        "clock": "day",
+        "operator": "isAnyOf",
+        "value": ["10-23"]
+      },
+      "item": 12,
+      "expect": 1792713600000
+    },
+    {
+      "name": "a change later than 192 hours ahead is not seen",
+      "nextChange": {
+        "clock": "day",
+        "operator": "isAnyOf",
+        "value": ["10-24"]
+      },
+      "item": 12,
+      "expect": null
+    },
+    {
+      "name": "a month that starts weeks away gives no change",
+      "nextChange": {
+        "clock": "month",
+        "operator": "isAnyOf",
+        "value": [11]
+      },
+      "item": 12,
+      "expect": null
+    },
+    {
+      "name": "a field tested against the clock's day changes at the local midnight",
+      "nextChange": {
+        "field": "bought",
+        "operator": "withinLastDays",
+        "value": 0
+      },
+      "item": 12,
+      "expect": 1792108800000
+    },
+    {
+      "name": "a filter condition is read through the definitions for its next change",
+      "definitions": {
+        "filters": {
+          "at-night": {
+            "condition": {
+              "clock": "hour",
+              "operator": "within",
+              "value": [22, 6]
+            }
+          }
+        }
+      },
+      "nextChange": {
+        "filter": "at-night"
+      },
+      "item": 12,
+      "expect": 1792101600000
+    },
+    {
+      "name": "without definitions a filter condition never changes",
+      "nextChange": {
+        "filter": "at-night"
+      },
+      "item": 12,
+      "expect": null
+    },
+    {
+      "name": "a time that comes and goes within the hour is not seen",
+      "definitions": {
+        "filters": {
+          "window": {
+            "condition": {
+              "match": "all",
+              "conditions": [
+                {
+                  "field": "opened",
+                  "operator": "lessThan",
+                  "value": {
+                    "secondsAgo": 9600
+                  }
+                },
+                {
+                  "field": "opened",
+                  "operator": "greaterThan",
+                  "value": {
+                    "secondsAgo": 11400
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "nextChange": {
+        "filter": "window"
+      },
+      "item": 12,
+      "expect": null
+    }
+  ]
+}

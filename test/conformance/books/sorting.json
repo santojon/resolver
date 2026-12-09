@@ -1,0 +1,519 @@
+{
+  "format": 1,
+  "clock": {
+    "now": 1792065600000,
+    "offsetMinutes": 0
+  },
+  "definitions": {
+    "sorts": {
+      "unread-first": {
+        "parts": [
+          {
+            "condition": {
+              "field": "finished",
+              "operator": "equals",
+              "value": true
+            }
+          },
+          {
+            "field": "pages",
+            "unknownAs": 200
+          }
+        ]
+      },
+      "by-progress": {
+        "parts": [
+          {
+            "field": "progress"
+          }
+        ]
+      },
+      "by-progress-desc": {
+        "parts": [
+          {
+            "field": "progress",
+            "descending": true
+          }
+        ]
+      },
+      "by-format": {
+        "parts": [
+          {
+            "field": "format",
+            "unknownAs": "paper"
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "numbers order by value, the items without one last",
+      "sort": {
+        "keys": "pages"
+      },
+      "expect": [2, 3, 10, 7, 14, 12, 9, 1, 5, 8]
+    },
+    {
+      "name": "reversed, the items without a value stay last",
+      "sort": {
+        "keys": "pages",
+        "reverse": true
+      },
+      "expect": [9, 12, 7, 14, 10, 3, 2, 1, 5, 8]
+    },
+    {
+      "name": "false orders before true",
+      "sort": {
+        "keys": "finished"
+      },
+      "expect": [3, 7, 9, 5, 2, 12, 1, 14, 10, 8]
+    },
+    {
+      "name": "an enum orders by the place of its value among the declared ones",
+      "sort": {
+        "keys": "format"
+      },
+      "ids": [12, 3, 7, 1, 5, 14, 8, 2, 10],
+      "expect": [12, 1, 3, 5, 2, 7, 8, 10, 14]
+    },
+    {
+      "name": "an enum value outside the declared ones orders with the items without a value",
+      "sort": {
+        "keys": "format"
+      },
+      "ids": [12, 9, 7, 14],
+      "expect": [12, 7, 9, 14]
+    },
+    {
+      "name": "reversed, an enum value outside the declared ones stays last",
+      "sort": {
+        "keys": "format",
+        "reverse": true
+      },
+      "ids": [12, 9, 7, 14],
+      "expect": [7, 12, 9, 14]
+    },
+    {
+      "name": "a part's stand-in is for a value not known, not for one outside the declared ones",
+      "sort": {
+        "keys": "by-format"
+      },
+      "ids": [12, 9, 7, 14],
+      "expect": [12, 14, 7, 9]
+    },
+    {
+      "name": "a set orders by its number of members",
+      "sort": {
+        "keys": "genres"
+      },
+      "expect": [7, 3, 1, 8, 2, 12, 9, 14, 10, 5]
+    },
+    {
+      "name": "times order by value",
+      "sort": {
+        "keys": "opened"
+      },
+      "ids": [12, 3, 7, 9, 5, 14, 8, 2, 10],
+      "expect": [2, 5, 3, 10, 12, 14, 9, 7, 8]
+    },
+    {
+      "name": "texts order by the alphabet, equal ones in the order they came",
+      "sort": {
+        "keys": "title"
+      },
+      "expect": [3, 1, 5, 10, 12, 2, 14, 9, 7, 8]
+    },
+    {
+      "name": "reversed texts keep equal ones in the order they came",
+      "sort": {
+        "keys": "title",
+        "reverse": true
+      },
+      "expect": [7, 9, 14, 12, 2, 10, 5, 1, 3, 8]
+    },
+    {
+      "name": "a sort definition wins over the field of the same name",
+      "sort": {
+        "keys": "pages"
+      },
+      "definitions": {
+        "sorts": {
+          "pages": {
+            "parts": [
+              {
+                "field": "progress"
+              }
+            ]
+          }
+        }
+      },
+      "expect": [7, 2, 3, 9, 12, 1, 14, 10, 5, 8]
+    },
+    {
+      "name": "a field wins over a provider order of the same name",
+      "sort": {
+        "keys": "pages"
+      },
+      "orders": {
+        "pages": [10, 9]
+      },
+      "expect": [2, 3, 10, 7, 14, 12, 9, 1, 5, 8]
+    },
+    {
+      "name": "an order-only key wins over a definition of the same name",
+      "sort": {
+        "keys": "source_order"
+      },
+      "definitions": {
+        "sorts": {
+          "source_order": {
+            "parts": [
+              {
+                "field": "pages"
+              }
+            ]
+          }
+        }
+      },
+      "expect": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+    },
+    {
+      "name": "a sort without a key keeps the order",
+      "sort": {
+        "keys": []
+      },
+      "expect": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+    },
+    {
+      "name": "a blank key keeps the order",
+      "sort": {
+        "keys": ""
+      },
+      "expect": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+    },
+    {
+      "name": "a key nothing holds keeps the order",
+      "sort": {
+        "keys": "weight"
+      },
+      "expect": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+    },
+    {
+      "name": "a chain passes over a blank key and a key nothing holds",
+      "sort": {
+        "keys": ["", "weight", "pages"]
+      },
+      "expect": [2, 3, 10, 7, 14, 12, 9, 1, 5, 8]
+    },
+    {
+      "name": "a defined key orders by its parts in turn, a stand-in for the unknown",
+      "sort": {
+        "keys": "unread-first"
+      },
+      "expect": [2, 3, 5, 8, 7, 9, 10, 1, 14, 12]
+    },
+    {
+      "name": "a descending part still puts the items without a value last",
+      "sort": {
+        "keys": "by-progress-desc"
+      },
+      "expect": [12, 1, 14, 10, 9, 3, 2, 7, 5, 8]
+    },
+    {
+      "name": "a defined key reversed alone reverses its whole order",
+      "sort": {
+        "keys": "by-progress",
+        "reverse": true
+      },
+      "expect": [8, 5, 10, 14, 1, 12, 9, 3, 2, 7]
+    },
+    {
+      "name": "in a chain a reversed defined key keeps the items without a value last",
+      "sort": {
+        "keys": ["by-progress", "pages"],
+        "reverse": [true, false]
+      },
+      "expect": [10, 14, 12, 1, 9, 3, 2, 7, 5, 8]
+    },
+    {
+      "name": "in a chain a reversed defined key orders each of its parts the other way",
+      "sort": {
+        "keys": ["unread-first", "title"],
+        "reverse": [true, false]
+      },
+      "expect": [12, 14, 1, 10, 9, 7, 5, 8, 3, 2]
+    },
+    {
+      "name": "in a chain a reversed field key keeps the items without a value last",
+      "sort": {
+        "keys": ["progress", "pages"],
+        "reverse": [true, false]
+      },
+      "expect": [10, 14, 12, 1, 9, 3, 2, 7, 5, 8]
+    },
+    {
+      "name": "a provider order puts the items it leaves out after the others",
+      "sort": {
+        "keys": "shelved"
+      },
+      "orders": {
+        "shelved": [10, 9, 2]
+      },
+      "expect": [10, 9, 2, 12, 3, 7, 1, 5, 14, 8]
+    },
+    {
+      "name": "a reversed provider order puts the items it leaves out first",
+      "sort": {
+        "keys": "shelved",
+        "reverse": true
+      },
+      "orders": {
+        "shelved": [10, 9, 2]
+      },
+      "expect": [12, 3, 7, 1, 5, 14, 8, 2, 9, 10]
+    },
+    {
+      "name": "in a chain each key breaks the ties of the one before, with its own flag",
+      "sort": {
+        "keys": ["finished", "pages"],
+        "reverse": [true, false]
+      },
+      "expect": [10, 14, 12, 1, 2, 3, 7, 9, 5, 8]
+    },
+    {
+      "name": "order-only keys inside a chain are skipped",
+      "sort": {
+        "keys": ["manual", "random", "source_order", "pages"]
+      },
+      "expect": [2, 3, 10, 7, 14, 12, 9, 1, 5, 8]
+    },
+    {
+      "name": "source_order keeps the order the items came in",
+      "sort": {
+        "keys": "source_order"
+      },
+      "ids": [7, 3, 12],
+      "expect": [7, 3, 12]
+    },
+    {
+      "name": "source_order reversed turns the order around",
+      "sort": {
+        "keys": "source_order",
+        "reverse": true
+      },
+      "ids": [7, 3, 12],
+      "expect": [12, 3, 7]
+    },
+    {
+      "name": "manual alone orders by the name sort",
+      "sort": {
+        "keys": "manual"
+      },
+      "nameSort": {
+        "keys": "title"
+      },
+      "expect": [3, 1, 5, 10, 12, 2, 14, 9, 7, 8]
+    },
+    {
+      "name": "manual alone keeps the order without a name sort",
+      "sort": {
+        "keys": "manual"
+      },
+      "ids": [7, 3, 12],
+      "expect": [7, 3, 12]
+    },
+    {
+      "name": "manual inside the name sort holds nothing, so the order stays",
+      "sort": {
+        "keys": "manual"
+      },
+      "ids": [7, 3, 12],
+      "nameSort": {
+        "keys": "manual"
+      },
+      "expect": [7, 3, 12]
+    },
+    {
+      "name": "a name sort orders by the keys beside manual",
+      "sort": {
+        "keys": "manual"
+      },
+      "nameSort": {
+        "keys": ["manual", "pages"]
+      },
+      "expect": [2, 3, 10, 7, 14, 12, 9, 1, 5, 8]
+    },
+    {
+      "name": "a random order follows from the seed, the view and the items",
+      "sort": {
+        "keys": "random"
+      },
+      "seed": 5,
+      "viewId": "shelf",
+      "expect": [10, 3, 8, 7, 5, 9, 2, 14, 1, 12]
+    },
+    {
+      "name": "a random order ignores the order the items came in and the reverse flag",
+      "sort": {
+        "keys": "random",
+        "reverse": true
+      },
+      "ids": [10, 2, 8, 14, 5, 9, 1, 7, 3, 12],
+      "seed": 5,
+      "viewId": "shelf",
+      "expect": [10, 3, 8, 7, 5, 9, 2, 14, 1, 12]
+    },
+    {
+      "name": "another seed gives another random order",
+      "sort": {
+        "keys": "random"
+      },
+      "seed": 6,
+      "viewId": "shelf",
+      "expect": [10, 14, 8, 9, 3, 5, 1, 12, 7, 2]
+    },
+    {
+      "name": "another view gives another random order",
+      "sort": {
+        "keys": "random"
+      },
+      "seed": 5,
+      "viewId": "page",
+      "expect": [5, 14, 8, 2, 10, 1, 9, 12, 7, 3]
+    },
+    {
+      "name": "a random order without seed or view uses zero and no name",
+      "sort": {
+        "keys": "random"
+      },
+      "expect": [10, 3, 8, 14, 1, 12, 2, 7, 5, 9]
+    },
+    {
+      "name": "items placed by hand come first, in the order placed and each once",
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "manual"
+        },
+        "manualBase": {
+          "keys": "pages"
+        },
+        "manualOrder": [9, 3, 9],
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [9, 3, 2, 10, 7, 14, 12, 1, 5, 8],
+        "total": 10,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a hidden item placed by hand is left out",
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "manual"
+        },
+        "manualBase": {
+          "keys": "pages"
+        },
+        "manualOrder": [8, 9],
+        "hidden": [8],
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [9, 2, 3, 10, 7, 14, 12, 1, 5],
+        "total": 9,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "without a manual order the base order stays",
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "manual"
+        },
+        "manualBase": {
+          "keys": "pages"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [2, 3, 10, 7, 14, 12, 9, 1, 5, 8],
+        "total": 10,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a name sort that holds manual makes the request absent",
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "manual"
+        },
+        "nameSort": {
+          "keys": "manual"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "absent",
+        "absent": ["sort manual"]
+      }
+    },
+    {
+      "name": "an item placed by hand that the library does not hold does not come out",
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "manual"
+        },
+        "manualBase": {
+          "keys": "pages"
+        },
+        "manualOrder": [99, 3],
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [3, 2, 10, 7, 14, 12, 9, 1, 5, 8],
+        "total": 10,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a stated collation that ignores accents and case ties those shelves",
+      "sort": {
+        "keys": "shelf"
+      },
+      "ids": [2, 12, 3],
+      "collation": {
+        "locale": "fr",
+        "sensitivity": "base"
+      },
+      "expect": [12, 3, 2]
+    }
+  ]
+}

@@ -1,0 +1,338 @@
+{
+  "format": 1,
+  "clock": {
+    "now": 1776250800000,
+    "offsetMinutes": 0
+  },
+  "definitions": {
+    "filters": {
+      "short": {
+        "condition": {
+          "field": "pages",
+          "operator": "lessThan",
+          "value": {
+            "option": "pages",
+            "default": 200
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a sound request finds nothing",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "match": "all",
+            "conditions": [
+              {
+                "filter": "short"
+              },
+              {
+                "field": "format",
+                "operator": "isAnyOf",
+                "value": ["paper"]
+              }
+            ]
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1,
+        "sort": {
+          "keys": ["title", "pages"]
+        },
+        "nameSort": {
+          "keys": "title"
+        },
+        "manualOrder": [3, 12],
+        "dedupeByName": true
+      },
+      "expect": []
+    },
+    {
+      "name": "a member of another kind or a value outside its list is a shape finding",
+      "validate": {
+        "source": {
+          "kind": "feed",
+          "condition": {
+            "field": "author",
+            "operator": "isKnown"
+          }
+        },
+        "limit": "ten",
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "shape",
+          "severity": "error",
+          "path": ["limit"],
+          "expected": "number",
+          "found": "text"
+        },
+        {
+          "code": "shape",
+          "severity": "error",
+          "path": ["source", "kind"],
+          "expected": ["provided", "filter", "composite"],
+          "found": "feed"
+        }
+      ]
+    },
+    {
+      "name": "a condition on a field the world lacks is undeclared whatever answers it",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "author",
+            "operator": "isKnown",
+            "ifUnknown": true
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "field.undeclared",
+          "severity": "error",
+          "path": ["source", "condition", "field"],
+          "found": "author"
+        }
+      ]
+    },
+    {
+      "name": "an operator the type lacks lists the ones it offers",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "finished",
+            "operator": "contains",
+            "value": "y"
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "operator.notOffered",
+          "severity": "error",
+          "path": ["source", "condition", "operator"],
+          "expected": ["equals", "isKnown", "isUnknown"],
+          "found": "contains"
+        }
+      ]
+    },
+    {
+      "name": "a value of another shape names the shape and the kind",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "pages",
+            "operator": "between",
+            "value": [1]
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "value.unfit",
+          "severity": "error",
+          "path": ["source", "condition", "value"],
+          "expected": "numberPair",
+          "found": "list"
+        }
+      ]
+    },
+    {
+      "name": "a stand-in of another kind is unfit and an unknown answer written as text is a shape finding",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "pages",
+            "operator": "equals",
+            "value": 3,
+            "unknownAs": "0",
+            "ifUnknown": "no"
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "shape",
+          "severity": "error",
+          "path": ["source", "condition", "ifUnknown"],
+          "expected": "flag",
+          "found": "text"
+        },
+        {
+          "code": "value.unfit",
+          "severity": "error",
+          "path": ["source", "condition", "unknownAs"],
+          "expected": "number",
+          "found": "text"
+        }
+      ]
+    },
+    {
+      "name": "a pattern that does not compile is invalid",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "title",
+            "operator": "matches",
+            "value": "("
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "pattern.invalid",
+          "severity": "error",
+          "path": ["source", "condition", "value"]
+        }
+      ]
+    },
+    {
+      "name": "values that fit but say nothing are warnings",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "format",
+                "operator": "isAnyOf",
+                "value": ["paper", "vinyl"]
+              },
+              {
+                "field": "bought",
+                "operator": "after",
+                "value": "2026-02-30"
+              },
+              {
+                "field": "pages",
+                "operator": "between",
+                "value": [300, 100]
+              }
+            ]
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "enum.undeclared",
+          "severity": "warning",
+          "path": ["source", "condition", "conditions", 0, "value", 1],
+          "found": "vinyl"
+        },
+        {
+          "code": "day.outOfCalendar",
+          "severity": "warning",
+          "path": ["source", "condition", "conditions", 1, "value"],
+          "found": "2026-02-30"
+        },
+        {
+          "code": "range.reversed",
+          "severity": "warning",
+          "path": ["source", "condition", "conditions", 2, "value"]
+        }
+      ]
+    },
+    {
+      "name": "a filter type nothing defines is undefined",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "filter": "long"
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "filter.undefined",
+          "severity": "error",
+          "path": ["source", "condition", "filter"],
+          "found": "long"
+        }
+      ]
+    },
+    {
+      "name": "a blank key and a key nothing holds are reported in the view's sort",
+      "validate": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1,
+        "sort": {
+          "keys": ["", "author"]
+        }
+      },
+      "expect": [
+        {
+          "code": "sort.key.blank",
+          "severity": "error",
+          "path": ["sort", "keys", 0]
+        },
+        {
+          "code": "sort.key.unheld",
+          "severity": "error",
+          "path": ["sort", "keys", 1],
+          "found": "author"
+        }
+      ]
+    },
+    {
+      "name": "manual is refused in the name sort",
+      "validate": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1,
+        "nameSort": {
+          "keys": "manual"
+        }
+      },
+      "expect": [
+        {
+          "code": "sort.name.manual",
+          "severity": "error",
+          "path": ["nameSort", "keys"]
+        }
+      ]
+    }
+  ]
+}

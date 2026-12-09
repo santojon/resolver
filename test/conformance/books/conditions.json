@@ -1,0 +1,1633 @@
+{
+  "format": 1,
+  "families": {
+    "series": {
+      "membership": "libraryIfFiltered",
+      "hidden": "leaveOutUnlessAsked",
+      "condition": "skip",
+      "dedupe": "added",
+      "total": "counted"
+    }
+  },
+  "clock": {
+    "now": 1792065600000,
+    "offsetMinutes": 0
+  },
+  "cases": [
+    {
+      "name": "a page count that is loading, failed or empty neither passes nor fails",
+      "evaluate": {
+        "field": "pages",
+        "operator": "lessThan",
+        "value": 300
+      },
+      "expect": {
+        "true": [3, 7, 14, 2, 10],
+        "false": [12, 9],
+        "unknown": [1, 5, 8]
+      }
+    },
+    {
+      "name": "a stale flag is read and a missing one is not known",
+      "evaluate": {
+        "field": "finished",
+        "operator": "equals",
+        "value": false
+      },
+      "expect": {
+        "true": [3, 7, 9, 5, 2],
+        "false": [12, 1, 14, 10],
+        "unknown": [8]
+      }
+    },
+    {
+      "name": "a cell known without a value is still known",
+      "evaluate": {
+        "field": "pages",
+        "operator": "isKnown"
+      },
+      "expect": {
+        "true": [12, 3, 7, 9, 14, 8, 2, 10],
+        "false": [1, 5],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a cell known without a value stays unknown under a stand-in",
+      "evaluate": {
+        "field": "progress",
+        "operator": "equals",
+        "value": 100,
+        "unknownAs": 100
+      },
+      "expect": {
+        "true": [12, 1, 5, 14, 10],
+        "false": [3, 7, 9, 2],
+        "unknown": [8]
+      }
+    },
+    {
+      "name": "an answer for unknown does not reach a known cell without a value",
+      "evaluate": {
+        "field": "progress",
+        "operator": "greaterThan",
+        "value": 50,
+        "ifUnknown": false
+      },
+      "expect": {
+        "true": [12, 1, 9, 14, 10],
+        "false": [3, 7, 5, 2],
+        "unknown": [8]
+      }
+    },
+    {
+      "name": "isUnknown passes a cell in another state and a missing one",
+      "evaluate": {
+        "field": "opened",
+        "operator": "isUnknown"
+      },
+      "expect": {
+        "true": [7, 8],
+        "false": [12, 3, 1, 9, 5, 14, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "isKnown fails every item on a field the world does not declare",
+      "evaluate": {
+        "field": "weight",
+        "operator": "isKnown"
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a number between two bounds includes both",
+      "evaluate": {
+        "field": "pages",
+        "operator": "between",
+        "value": [96, 212]
+      },
+      "expect": {
+        "true": [3, 7, 14, 10],
+        "false": [12, 9, 2],
+        "unknown": [1, 5, 8]
+      }
+    },
+    {
+      "name": "a number is any of a list",
+      "evaluate": {
+        "field": "pages",
+        "operator": "isAnyOf",
+        "value": [64, 540]
+      },
+      "expect": {
+        "true": [9, 2],
+        "false": [12, 3, 7, 14, 10],
+        "unknown": [1, 5, 8]
+      }
+    },
+    {
+      "name": "greaterThanOrEqual includes its bound",
+      "evaluate": {
+        "field": "pages",
+        "operator": "greaterThanOrEqual",
+        "value": 212
+      },
+      "expect": {
+        "true": [12, 7, 9, 14],
+        "false": [3, 2, 10],
+        "unknown": [1, 5, 8]
+      }
+    },
+    {
+      "name": "a percentage equals a number",
+      "evaluate": {
+        "field": "progress",
+        "operator": "equals",
+        "value": 100
+      },
+      "expect": {
+        "true": [12, 1, 14, 10],
+        "false": [3, 7, 9, 2],
+        "unknown": [5, 8]
+      }
+    },
+    {
+      "name": "an enum value is any of a list, a value outside the declared ones included",
+      "evaluate": {
+        "field": "format",
+        "operator": "isAnyOf",
+        "value": ["folio", "audio"]
+      },
+      "expect": {
+        "true": [7, 9, 8, 10],
+        "false": [12, 3, 1, 5, 2],
+        "unknown": [14]
+      }
+    },
+    {
+      "name": "an enum value compares as written, case included",
+      "evaluate": {
+        "field": "format",
+        "operator": "isAnyOf",
+        "value": ["Paper"]
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 8, 2, 10],
+        "unknown": [14]
+      }
+    },
+    {
+      "name": "a text contains another without case",
+      "evaluate": {
+        "field": "shelf",
+        "operator": "contains",
+        "value": "NOIR"
+      },
+      "expect": {
+        "true": [12, 3, 2],
+        "false": [7, 1, 9, 14, 8],
+        "unknown": [5, 10]
+      }
+    },
+    {
+      "name": "a text keeps its marks by default",
+      "evaluate": {
+        "field": "shelf",
+        "operator": "startsWith",
+        "value": "cafe"
+      },
+      "expect": {
+        "true": [3],
+        "false": [12, 7, 1, 9, 14, 8, 2],
+        "unknown": [5, 10]
+      }
+    },
+    {
+      "name": "matchCase compares the case as written",
+      "evaluate": {
+        "field": "shelf",
+        "operator": "contains",
+        "value": "Noir",
+        "matchCase": true
+      },
+      "expect": {
+        "true": [12],
+        "false": [3, 7, 1, 9, 14, 8, 2],
+        "unknown": [5, 10]
+      }
+    },
+    {
+      "name": "without marks, an accented text starts with its plain form",
+      "evaluate": {
+        "field": "shelf",
+        "operator": "startsWith",
+        "value": "cafe",
+        "matchMarks": false
+      },
+      "expect": {
+        "true": [12, 3],
+        "false": [7, 1, 9, 14, 8, 2],
+        "unknown": [5, 10]
+      }
+    },
+    {
+      "name": "without marks, punctuation other than - / and _ is dropped",
+      "evaluate": {
+        "field": "shelf",
+        "operator": "isAnyOf",
+        "value": ["Etagere 7", "(top-shelf/2)"],
+        "matchMarks": false
+      },
+      "expect": {
+        "true": [7, 9],
+        "false": [12, 3, 1, 14, 8, 2],
+        "unknown": [5, 10]
+      }
+    },
+    {
+      "name": "matchCase has no effect once marks are dropped",
+      "evaluate": {
+        "field": "shelf",
+        "operator": "contains",
+        "value": "NOIR",
+        "matchCase": true,
+        "matchMarks": false
+      },
+      "expect": {
+        "true": [12, 3, 2],
+        "false": [7, 1, 9, 14, 8],
+        "unknown": [5, 10]
+      }
+    },
+    {
+      "name": "a pattern matches without case",
+      "evaluate": {
+        "field": "shelf",
+        "operator": "matches",
+        "value": "noir$"
+      },
+      "expect": {
+        "true": [12, 3, 2],
+        "false": [7, 1, 9, 14, 8],
+        "unknown": [5, 10]
+      }
+    },
+    {
+      "name": "a pattern matches the case as written under matchCase",
+      "evaluate": {
+        "field": "shelf",
+        "operator": "matches",
+        "value": "noir$",
+        "matchCase": true
+      },
+      "expect": {
+        "true": [3, 2],
+        "false": [12, 7, 1, 9, 14, 8],
+        "unknown": [5, 10]
+      }
+    },
+    {
+      "name": "a pattern reads the text as stored, marks included",
+      "evaluate": {
+        "field": "shelf",
+        "operator": "matches",
+        "value": "^cafe",
+        "matchMarks": false
+      },
+      "expect": {
+        "true": [3],
+        "false": [12, 7, 1, 9, 14, 8, 2],
+        "unknown": [5, 10]
+      }
+    },
+    {
+      "name": "without marks a text in Cyrillic is compared without case",
+      "evaluate": {
+        "field": "shelf",
+        "operator": "contains",
+        "value": "ПОЛ",
+        "matchMarks": false
+      },
+      "expect": {
+        "true": [1],
+        "false": [12, 3, 7, 9, 14, 8, 2],
+        "unknown": [5, 10]
+      }
+    },
+    {
+      "name": "without marks a text in Greek loses its accents and its colon",
+      "evaluate": {
+        "field": "shelf",
+        "operator": "isAnyOf",
+        "value": ["ΡΑΦΙ ΠΑΝΩ"],
+        "matchMarks": false
+      },
+      "expect": {
+        "true": [14],
+        "false": [12, 3, 7, 1, 9, 8, 2],
+        "unknown": [5, 10]
+      }
+    },
+    {
+      "name": "without marks two texts in other scripts stay apart",
+      "evaluate": {
+        "field": "shelf",
+        "operator": "isAnyOf",
+        "value": ["書棚"],
+        "matchMarks": false
+      },
+      "expect": {
+        "true": [8],
+        "false": [12, 3, 7, 1, 9, 14, 2],
+        "unknown": [5, 10]
+      }
+    },
+    {
+      "name": "a set has a member, compared without case",
+      "evaluate": {
+        "field": "genres",
+        "operator": "has",
+        "value": "drama"
+      },
+      "expect": {
+        "true": [12, 1, 14, 2],
+        "false": [3, 7, 9, 8, 10],
+        "unknown": [5]
+      }
+    },
+    {
+      "name": "a set has a member as written under matchCase",
+      "evaluate": {
+        "field": "genres",
+        "operator": "has",
+        "value": "drama",
+        "matchCase": true
+      },
+      "expect": {
+        "true": [12, 1, 2],
+        "false": [3, 7, 9, 14, 8, 10],
+        "unknown": [5]
+      }
+    },
+    {
+      "name": "a set has any of a list",
+      "evaluate": {
+        "field": "genres",
+        "operator": "hasAnyOf",
+        "value": ["history", "poetry"]
+      },
+      "expect": {
+        "true": [3, 9, 14, 10],
+        "false": [12, 7, 1, 8, 2],
+        "unknown": [5]
+      }
+    },
+    {
+      "name": "a set has all of a list",
+      "evaluate": {
+        "field": "genres",
+        "operator": "hasAllOf",
+        "value": ["travel", "history"]
+      },
+      "expect": {
+        "true": [9, 10],
+        "false": [12, 3, 7, 1, 14, 8, 2],
+        "unknown": [5]
+      }
+    },
+    {
+      "name": "a set without members is empty",
+      "evaluate": {
+        "field": "genres",
+        "operator": "isEmpty"
+      },
+      "expect": {
+        "true": [7],
+        "false": [12, 3, 1, 9, 14, 8, 2, 10],
+        "unknown": [5]
+      }
+    },
+    {
+      "name": "every known set has all of an empty list",
+      "evaluate": {
+        "field": "genres",
+        "operator": "hasAllOf",
+        "value": []
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 14, 8, 2, 10],
+        "false": [],
+        "unknown": [5]
+      }
+    },
+    {
+      "name": "no set has any of an empty list",
+      "evaluate": {
+        "field": "genres",
+        "operator": "hasAnyOf",
+        "value": []
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 14, 8, 2, 10],
+        "unknown": [5]
+      }
+    },
+    {
+      "name": "a day is before a later day, and a time before the start of one",
+      "evaluate": {
+        "field": "bought",
+        "operator": "before",
+        "value": "2026-10-14"
+      },
+      "expect": {
+        "true": [3, 7, 9, 8, 2],
+        "false": [12, 1, 14, 10],
+        "unknown": [5]
+      }
+    },
+    {
+      "name": "a day is never after itself, nor a time after a day it falls in",
+      "evaluate": {
+        "field": "bought",
+        "operator": "after",
+        "value": "2026-10-14"
+      },
+      "expect": {
+        "true": [12, 10],
+        "false": [3, 7, 1, 9, 14, 8, 2],
+        "unknown": [5]
+      }
+    },
+    {
+      "name": "a day is local at the clock's offset",
+      "clock": {
+        "now": 1792065600000,
+        "offsetMinutes": -180
+      },
+      "evaluate": {
+        "field": "bought",
+        "operator": "before",
+        "value": "2026-10-14"
+      },
+      "expect": {
+        "true": [3, 7, 1, 9, 8, 2],
+        "false": [12, 14, 10],
+        "unknown": [5]
+      }
+    },
+    {
+      "name": "a range of days includes both",
+      "evaluate": {
+        "field": "bought",
+        "operator": "between",
+        "value": ["2026-10-08", "2026-10-14"]
+      },
+      "expect": {
+        "true": [3, 1, 14, 8],
+        "false": [12, 7, 9, 2, 10],
+        "unknown": [5]
+      }
+    },
+    {
+      "name": "the last seven days run through the clock's day",
+      "evaluate": {
+        "field": "bought",
+        "operator": "withinLastDays",
+        "value": 7
+      },
+      "expect": {
+        "true": [12, 3, 1, 14, 8, 10],
+        "false": [7, 9, 2],
+        "unknown": [5]
+      }
+    },
+    {
+      "name": "the last zero days are the clock's day alone",
+      "evaluate": {
+        "field": "bought",
+        "operator": "withinLastDays",
+        "value": 0
+      },
+      "expect": {
+        "true": [12, 10],
+        "false": [3, 7, 1, 9, 14, 8, 2],
+        "unknown": [5]
+      }
+    },
+    {
+      "name": "the clock's day is local too",
+      "clock": {
+        "now": 1792065600000,
+        "offsetMinutes": -780
+      },
+      "evaluate": {
+        "field": "bought",
+        "operator": "withinLastDays",
+        "value": 0
+      },
+      "expect": {
+        "true": [14],
+        "false": [12, 3, 7, 1, 9, 8, 2, 10],
+        "unknown": [5]
+      }
+    },
+    {
+      "name": "a time compares with a time, and a day value does not",
+      "evaluate": {
+        "field": "opened",
+        "operator": "greaterThan",
+        "value": 1792033200000
+      },
+      "expect": {
+        "true": [12, 9, 14],
+        "false": [3, 5, 2, 10],
+        "unknown": [7, 1, 8]
+      }
+    },
+    {
+      "name": "a time is after a day once the day has ended",
+      "evaluate": {
+        "field": "opened",
+        "operator": "after",
+        "value": "2026-10-14"
+      },
+      "expect": {
+        "true": [12, 9, 14, 10],
+        "false": [3, 1, 5, 2],
+        "unknown": [7, 8]
+      }
+    },
+    {
+      "name": "a time is before a day only when earlier than its start",
+      "evaluate": {
+        "field": "opened",
+        "operator": "before",
+        "value": "2026-10-01"
+      },
+      "expect": {
+        "true": [2],
+        "false": [12, 3, 1, 9, 5, 14, 10],
+        "unknown": [7, 8]
+      }
+    },
+    {
+      "name": "a range of days holds the times from its first start to its last end",
+      "evaluate": {
+        "field": "opened",
+        "operator": "between",
+        "value": ["2026-10-14", "2026-10-15"]
+      },
+      "expect": {
+        "true": [12, 3, 1, 14, 10],
+        "false": [9, 5, 2],
+        "unknown": [7, 8]
+      }
+    },
+    {
+      "name": "a day past the end of its month rolls over to the next",
+      "evaluate": {
+        "field": "bought",
+        "operator": "between",
+        "value": ["2026-09-31", "2026-09-31"]
+      },
+      "expect": {
+        "true": [2],
+        "false": [12, 3, 7, 1, 9, 14, 8, 10],
+        "unknown": [5]
+      }
+    },
+    {
+      "name": "a field the world does not declare is unknown, negated or not",
+      "evaluate": {
+        "field": "weight",
+        "operator": "lessThan",
+        "value": 5,
+        "negate": true
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "an operator its type does not offer is unknown",
+      "evaluate": {
+        "field": "finished",
+        "operator": "contains",
+        "value": "t"
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "a value of another kind is unknown",
+      "evaluate": {
+        "field": "pages",
+        "operator": "lessThan",
+        "value": "300"
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "a pair without an end is unknown",
+      "evaluate": {
+        "field": "pages",
+        "operator": "between",
+        "value": [100]
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "a day not written as year, month and day is unknown",
+      "evaluate": {
+        "field": "bought",
+        "operator": "before",
+        "value": "2026-10-1"
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "a pattern that does not compile is unknown",
+      "evaluate": {
+        "field": "shelf",
+        "operator": "matches",
+        "value": "("
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "a list with a member of another kind is unknown",
+      "evaluate": {
+        "field": "shelf",
+        "operator": "isAnyOf",
+        "value": ["noir", 7]
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "a list of numbers with a member of another kind is unknown",
+      "evaluate": {
+        "field": "pages",
+        "operator": "isAnyOf",
+        "value": [64, "540"]
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "a number in a text field does not fit and is unknown",
+      "evaluate": {
+        "field": "shelf",
+        "operator": "contains",
+        "value": "7"
+      },
+      "expect": {
+        "true": [7],
+        "false": [12, 3, 1, 9, 14, 8, 2],
+        "unknown": [5, 10]
+      }
+    },
+    {
+      "name": "a stand-in is tested in place of a value that is not known",
+      "evaluate": {
+        "field": "pages",
+        "operator": "lessThan",
+        "value": 100,
+        "unknownAs": 50
+      },
+      "expect": {
+        "true": [3, 1, 5, 2],
+        "false": [12, 7, 9, 14, 10],
+        "unknown": [8]
+      }
+    },
+    {
+      "name": "an answer for unknown wins over a stand-in",
+      "evaluate": {
+        "field": "pages",
+        "operator": "lessThan",
+        "value": 100,
+        "unknownAs": 50,
+        "ifUnknown": false
+      },
+      "expect": {
+        "true": [3, 2],
+        "false": [12, 7, 1, 9, 5, 14, 10],
+        "unknown": [8]
+      }
+    },
+    {
+      "name": "negate applies after the answer for unknown",
+      "evaluate": {
+        "field": "pages",
+        "operator": "lessThan",
+        "value": 100,
+        "ifUnknown": false,
+        "negate": true
+      },
+      "expect": {
+        "true": [12, 7, 1, 9, 5, 14, 10],
+        "false": [3, 2],
+        "unknown": [8]
+      }
+    },
+    {
+      "name": "a stand-in is not tested with an operator its type does not offer",
+      "evaluate": {
+        "field": "finished",
+        "operator": "contains",
+        "value": "t",
+        "unknownAs": "true"
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "an answer for unknown is given on a field the world does not declare",
+      "evaluate": {
+        "field": "weight",
+        "operator": "lessThan",
+        "value": 5,
+        "ifUnknown": true
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "an answer for unknown is given under an operator its type does not offer",
+      "evaluate": {
+        "field": "finished",
+        "operator": "contains",
+        "value": "t",
+        "ifUnknown": true
+      },
+      "expect": {
+        "true": [8],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 2, 10]
+      }
+    },
+    {
+      "name": "negate turns true and false around and leaves unknown",
+      "evaluate": {
+        "field": "finished",
+        "operator": "equals",
+        "value": true,
+        "negate": true
+      },
+      "expect": {
+        "true": [3, 7, 9, 5, 2],
+        "false": [12, 1, 14, 10],
+        "unknown": [8]
+      }
+    },
+    {
+      "name": "all fails on a false member, else is unknown on an unknown one",
+      "evaluate": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          }
+        ]
+      },
+      "expect": {
+        "true": [14, 10],
+        "false": [12, 3, 7, 9, 5, 2],
+        "unknown": [1, 8]
+      }
+    },
+    {
+      "name": "any passes on a true member, else is unknown on an unknown one",
+      "evaluate": {
+        "match": "any",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          }
+        ]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 14, 2, 10],
+        "false": [9],
+        "unknown": [5, 8]
+      }
+    },
+    {
+      "name": "two conditions that split one unknown value stay unknown under any",
+      "evaluate": {
+        "match": "any",
+        "conditions": [
+          {
+            "field": "pages",
+            "operator": "greaterThan",
+            "value": 100
+          },
+          {
+            "field": "pages",
+            "operator": "lessThanOrEqual",
+            "value": 100
+          }
+        ]
+      },
+      "expect": {
+        "true": [12, 3, 7, 9, 14, 2, 10],
+        "false": [],
+        "unknown": [1, 5, 8]
+      }
+    },
+    {
+      "name": "a negated group turns its answer around and leaves unknown",
+      "evaluate": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          }
+        ],
+        "negate": true
+      },
+      "expect": {
+        "true": [12, 3, 7, 9, 5, 2],
+        "false": [14, 10],
+        "unknown": [1, 8]
+      }
+    },
+    {
+      "name": "a weighted group passes, fails or stays unknown by what it can still reach",
+      "evaluate": {
+        "match": "weighted",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          },
+          {
+            "field": "genres",
+            "operator": "has",
+            "value": "travel"
+          }
+        ],
+        "weights": [2, 1, -1],
+        "threshold": 2
+      },
+      "expect": {
+        "true": [1, 14, 10],
+        "false": [12, 3, 7, 9, 5, 2],
+        "unknown": [8]
+      }
+    },
+    {
+      "name": "a weighted group without weights or threshold needs one member",
+      "evaluate": {
+        "match": "weighted",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          }
+        ]
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 14, 2, 10],
+        "false": [9],
+        "unknown": [5, 8]
+      }
+    },
+    {
+      "name": "a weight that is not a number counts as one",
+      "evaluate": {
+        "match": "weighted",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          }
+        ],
+        "weights": ["5"],
+        "threshold": 2
+      },
+      "expect": {
+        "true": [14, 10],
+        "false": [12, 3, 7, 9, 5, 2],
+        "unknown": [1, 8]
+      }
+    },
+    {
+      "name": "an all group without conditions passes every item",
+      "evaluate": {
+        "match": "all",
+        "conditions": []
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a negated all group without conditions fails every item",
+      "evaluate": {
+        "match": "all",
+        "conditions": [],
+        "negate": true
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "an any group without conditions fails every item",
+      "evaluate": {
+        "match": "any",
+        "conditions": []
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a negated any group without conditions passes every item",
+      "evaluate": {
+        "match": "any",
+        "conditions": [],
+        "negate": true
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a weighted group without conditions fails at the threshold one",
+      "evaluate": {
+        "match": "weighted",
+        "conditions": []
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a weighted group without conditions passes at a threshold below zero",
+      "evaluate": {
+        "match": "weighted",
+        "conditions": [],
+        "threshold": -1
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a negated weighted group without conditions passes at the threshold one",
+      "evaluate": {
+        "match": "weighted",
+        "conditions": [],
+        "negate": true
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a count group passes, fails or stays unknown by where its count can still fall",
+      "evaluate": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          },
+          {
+            "field": "genres",
+            "operator": "has",
+            "value": "travel"
+          }
+        ],
+        "atLeast": 2,
+        "atMost": 2
+      },
+      "expect": {
+        "true": [12, 14],
+        "false": [3, 7, 9, 2, 10],
+        "unknown": [1, 5, 8]
+      }
+    },
+    {
+      "name": "a negated count group turns its answer around and leaves unknown",
+      "evaluate": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          },
+          {
+            "field": "genres",
+            "operator": "has",
+            "value": "travel"
+          }
+        ],
+        "atLeast": 2,
+        "atMost": 2,
+        "negate": true
+      },
+      "expect": {
+        "true": [3, 7, 9, 2, 10],
+        "false": [12, 14],
+        "unknown": [1, 5, 8]
+      }
+    },
+    {
+      "name": "a count group with only atLeast has no upper bound",
+      "evaluate": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          },
+          {
+            "field": "genres",
+            "operator": "has",
+            "value": "travel"
+          }
+        ],
+        "atLeast": 2
+      },
+      "expect": {
+        "true": [12, 14, 10],
+        "false": [3, 7, 9, 2],
+        "unknown": [1, 5, 8]
+      }
+    },
+    {
+      "name": "a count group with only atMost has no lower bound",
+      "evaluate": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          },
+          {
+            "field": "genres",
+            "operator": "has",
+            "value": "travel"
+          }
+        ],
+        "atMost": 1
+      },
+      "expect": {
+        "true": [3, 7, 9, 2],
+        "false": [12, 14, 10],
+        "unknown": [1, 5, 8]
+      }
+    },
+    {
+      "name": "a count group reads a null bound as no bound",
+      "evaluate": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          },
+          {
+            "field": "genres",
+            "operator": "has",
+            "value": "travel"
+          }
+        ],
+        "atLeast": null,
+        "atMost": 1
+      },
+      "expect": {
+        "true": [3, 7, 9, 2],
+        "false": [12, 14, 10],
+        "unknown": [1, 5, 8]
+      }
+    },
+    {
+      "name": "a count group whose bound is no whole number is unknown for every item",
+      "evaluate": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          },
+          {
+            "field": "genres",
+            "operator": "has",
+            "value": "travel"
+          }
+        ],
+        "atLeast": 1.5
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "negated, a count group whose bound is text is still unknown",
+      "evaluate": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          },
+          {
+            "field": "genres",
+            "operator": "has",
+            "value": "travel"
+          }
+        ],
+        "atMost": "2",
+        "negate": true
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "a count group reads a negative bound as written",
+      "evaluate": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          },
+          {
+            "field": "genres",
+            "operator": "has",
+            "value": "travel"
+          }
+        ],
+        "atLeast": -1,
+        "atMost": 0
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 14, 8, 2, 10],
+        "unknown": [5]
+      }
+    },
+    {
+      "name": "a count group whose atLeast is above its conditions fails every item",
+      "evaluate": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          },
+          {
+            "field": "genres",
+            "operator": "has",
+            "value": "travel"
+          }
+        ],
+        "atLeast": 4
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a count group whose atLeast is above its atMost fails every item",
+      "evaluate": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          },
+          {
+            "field": "genres",
+            "operator": "has",
+            "value": "travel"
+          }
+        ],
+        "atLeast": 2,
+        "atMost": 1
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a count group counts a condition listed twice twice",
+      "evaluate": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          }
+        ],
+        "atLeast": 2
+      },
+      "expect": {
+        "true": [12, 1, 14, 10],
+        "false": [3, 7, 9, 5, 2],
+        "unknown": [8]
+      }
+    },
+    {
+      "name": "a count group reads no weight and no threshold",
+      "evaluate": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          },
+          {
+            "field": "genres",
+            "operator": "has",
+            "value": "travel"
+          }
+        ],
+        "atLeast": 2,
+        "atMost": 2,
+        "weights": [2, 1, -1],
+        "threshold": 9
+      },
+      "expect": {
+        "true": [12, 14],
+        "false": [3, 7, 9, 2, 10],
+        "unknown": [1, 5, 8]
+      }
+    },
+    {
+      "name": "a count of every condition answers as all",
+      "evaluate": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          }
+        ],
+        "atLeast": 2,
+        "atMost": 2
+      },
+      "expect": {
+        "true": [14, 10],
+        "false": [12, 3, 7, 9, 5, 2],
+        "unknown": [1, 8]
+      }
+    },
+    {
+      "name": "a count of at least one answers as any",
+      "evaluate": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          }
+        ],
+        "atLeast": 1
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 14, 2, 10],
+        "false": [9],
+        "unknown": [5, 8]
+      }
+    },
+    {
+      "name": "a count of none passes where every condition fails",
+      "evaluate": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          }
+        ],
+        "atMost": 0
+      },
+      "expect": {
+        "true": [9],
+        "false": [12, 3, 7, 1, 14, 2, 10],
+        "unknown": [5, 8]
+      }
+    },
+    {
+      "name": "a count group without conditions passes when zero is within its bounds",
+      "evaluate": {
+        "match": "count",
+        "conditions": []
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "false": [],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a count group without conditions fails at atLeast one",
+      "evaluate": {
+        "match": "count",
+        "conditions": [],
+        "atLeast": 1
+      },
+      "expect": {
+        "true": [],
+        "false": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a count group stays unknown where two conditions split a value that is not known",
+      "evaluate": {
+        "match": "count",
+        "conditions": [
+          {
+            "field": "pages",
+            "operator": "greaterThan",
+            "value": 5
+          },
+          {
+            "field": "pages",
+            "operator": "lessThanOrEqual",
+            "value": 5
+          }
+        ],
+        "atLeast": 1
+      },
+      "expect": {
+        "true": [12, 3, 7, 9, 14, 2, 10],
+        "false": [],
+        "unknown": [1, 5, 8]
+      }
+    },
+    {
+      "name": "a group whose match is none of the four joins as all",
+      "evaluate": {
+        "match": "none",
+        "conditions": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          }
+        ]
+      },
+      "expect": {
+        "true": [14, 10],
+        "false": [12, 3, 7, 9, 5, 2],
+        "unknown": [1, 8]
+      }
+    },
+    {
+      "name": "a filter condition nothing read is unknown",
+      "evaluate": {
+        "filter": "long"
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
+    },
+    {
+      "name": "a filter condition nothing read is unknown inside a group",
+      "evaluate": {
+        "match": "any",
+        "conditions": [
+          {
+            "filter": "long"
+          },
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      },
+      "expect": {
+        "true": [12, 1, 14, 10],
+        "false": [],
+        "unknown": [3, 7, 9, 5, 8, 2]
+      }
+    },
+    {
+      "name": "an archived flag that is not a known true hides nothing",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "club",
+          "family": "series",
+          "items": [14, 9, 8, 3]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [14, 3],
+        "total": 2,
+        "state": "ready"
+      }
+    }
+  ]
+}

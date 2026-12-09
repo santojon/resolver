@@ -1,0 +1,1144 @@
+{
+  "format": 1,
+  "families": {
+    "catalog": {
+      "membership": "library"
+    }
+  },
+  "clock": {
+    "now": 1792065600000,
+    "offsetMinutes": 0
+  },
+  "cases": [
+    {
+      "name": "a composite without children gives no item and is empty",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": []
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "empty"
+      }
+    },
+    {
+      "name": "a composite four deep gives its items",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "composite",
+                "combine": "union",
+                "children": [
+                  {
+                    "source": {
+                      "kind": "composite",
+                      "combine": "union",
+                      "children": [
+                        {
+                          "source": {
+                            "kind": "composite",
+                            "combine": "union",
+                            "children": [
+                              {
+                                "source": {
+                                  "kind": "provided",
+                                  "id": "picks",
+                                  "family": "catalog",
+                                  "items": [3, 7]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [3, 7],
+        "children": [
+          {
+            "state": "ready",
+            "count": 2
+          }
+        ],
+        "from": [[3, 0], [7, 0]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a composite five deep gives no item and fails",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "composite",
+                "combine": "union",
+                "children": [
+                  {
+                    "source": {
+                      "kind": "composite",
+                      "combine": "union",
+                      "children": [
+                        {
+                          "source": {
+                            "kind": "composite",
+                            "combine": "union",
+                            "children": [
+                              {
+                                "source": {
+                                  "kind": "composite",
+                                  "combine": "union",
+                                  "children": [
+                                    {
+                                      "source": {
+                                        "kind": "provided",
+                                        "id": "picks",
+                                        "family": "catalog",
+                                        "items": [3, 7]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [],
+        "state": "error",
+        "children": [
+          {
+            "state": "error",
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "a child without a sort follows the composite's, which then orders the join",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [7, 3, 12]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "second",
+                "family": "catalog",
+                "items": [2, 10]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "pages"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [2, 3, 10, 7, 12],
+        "children": [
+          {
+            "state": "ready",
+            "count": 3
+          },
+          {
+            "state": "ready",
+            "count": 2
+          }
+        ],
+        "from": [[7, 0], [3, 0], [12, 0], [2, 1], [10, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "under source_order each child keeps its own order",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [7, 3, 12]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "second",
+                "family": "catalog",
+                "items": [2, 10]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "source_order"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [7, 3, 12, 2, 10],
+        "children": [
+          {
+            "state": "ready",
+            "count": 3
+          },
+          {
+            "state": "ready",
+            "count": 2
+          }
+        ],
+        "from": [[7, 0], [3, 0], [12, 0], [2, 1], [10, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a child's own sort and limit pick its items under any sort of the composite",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [7, 3, 12]
+              },
+              "sort": {
+                "keys": "pages",
+                "reverse": true
+              },
+              "limit": 2
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "second",
+                "family": "catalog",
+                "items": [2, 10]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "title"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [10, 12, 2, 7],
+        "children": [
+          {
+            "state": "ready",
+            "count": 2
+          },
+          {
+            "state": "ready",
+            "count": 2
+          }
+        ],
+        "from": [[12, 0], [7, 0], [10, 1], [2, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "under its own manual sort a child is ordered by name, its placed items first",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [7, 3, 12, 14]
+              },
+              "sort": {
+                "keys": "manual"
+              },
+              "placed": [12, 99, 3]
+            }
+          ]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "source_order"
+        },
+        "nameSort": {
+          "keys": "title"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 3, 14, 7],
+        "children": [
+          {
+            "state": "ready",
+            "count": 4
+          }
+        ],
+        "from": [[12, 0], [3, 0], [14, 0], [7, 0]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "under its own manual sort a child keeps its order without a name sort",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [7, 3, 12, 14]
+              },
+              "sort": {
+                "keys": "manual"
+              },
+              "placed": [12, 99, 3]
+            }
+          ]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "source_order"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 3, 7, 14],
+        "children": [
+          {
+            "state": "ready",
+            "count": 4
+          }
+        ],
+        "from": [[12, 0], [3, 0], [7, 0], [14, 0]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a filter child takes its own sort as the filter's",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "filter",
+                "condition": {
+                  "field": "finished",
+                  "operator": "equals",
+                  "value": true
+                }
+              },
+              "sort": {
+                "keys": "pages"
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "source_order"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [10, 14, 12, 1],
+        "total": 4,
+        "children": [
+          {
+            "state": "ready",
+            "count": 4
+          }
+        ],
+        "from": [[10, 0], [14, 0], [12, 0], [1, 0]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a child's own limit is cut to a whole number, and numeric text counts",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [12, 3, 7]
+              },
+              "limit": 2
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "second",
+                "family": "catalog",
+                "items": [1, 9, 5]
+              },
+              "limit": 2.7
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "third",
+                "family": "catalog",
+                "items": [14, 8, 2, 10]
+              },
+              "limit": "3"
+            }
+          ]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "source_order"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 3, 1, 9, 14, 8, 2],
+        "children": [
+          {
+            "state": "ready",
+            "count": 2
+          },
+          {
+            "state": "ready",
+            "count": 2
+          },
+          {
+            "state": "ready",
+            "count": 3
+          }
+        ],
+        "from": [[12, 0], [3, 0], [1, 1], [9, 1], [14, 2], [8, 2], [2, 2]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a limit below one or that is no number is no limit",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [12, 3]
+              },
+              "limit": 0.5
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "second",
+                "family": "catalog",
+                "items": [7, 1]
+              },
+              "limit": 0
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "third",
+                "family": "catalog",
+                "items": [9, 5]
+              },
+              "limit": -1
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "fourth",
+                "family": "catalog",
+                "items": [14, 8]
+              },
+              "limit": "many"
+            }
+          ]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "source_order"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 3, 7, 1, 9, 5, 14, 8],
+        "children": [
+          {
+            "state": "ready",
+            "count": 2
+          },
+          {
+            "state": "ready",
+            "count": 2
+          },
+          {
+            "state": "ready",
+            "count": 2
+          },
+          {
+            "state": "ready",
+            "count": 2
+          }
+        ],
+        "from": [[12, 0], [3, 0], [7, 1], [1, 1], [9, 2], [5, 2], [14, 3], [8, 3]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "the composite's child filter holds on every child, beside the child's own",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "filter",
+                "condition": {
+                  "field": "pages",
+                  "operator": "lessThan",
+                  "value": 300
+                }
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [12, 3, 9]
+              }
+            }
+          ],
+          "childFilter": {
+            "field": "finished",
+            "operator": "equals",
+            "value": false
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [3, 9, 7, 2],
+        "children": [
+          {
+            "state": "ready",
+            "count": 3
+          },
+          {
+            "state": "ready",
+            "count": 2
+          }
+        ],
+        "from": [[3, 0], [7, 0], [2, 0], [9, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "bounded, a child with its own limit is filtered over the items it read",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [12, 3, 7, 2]
+              },
+              "limit": 1
+            }
+          ],
+          "childFilter": {
+            "field": "finished",
+            "operator": "equals",
+            "value": false
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1,
+        "bounded": true
+      },
+      "expect": {
+        "ids": [],
+        "state": "empty",
+        "children": [
+          {
+            "state": "empty",
+            "count": 0
+          }
+        ],
+        "complete": false,
+        "cut": ["children"]
+      }
+    },
+    {
+      "name": "exact, a child with its own limit is filtered over all it holds before the limit",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [12, 3, 7, 2]
+              },
+              "limit": 1
+            }
+          ],
+          "childFilter": {
+            "field": "finished",
+            "operator": "equals",
+            "value": false
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [3],
+        "state": "ready",
+        "from": [[3, 0]],
+        "children": [
+          {
+            "state": "ready",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "a placed item is read beside the limit, then filtered",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [12, 3, 7, 2]
+              },
+              "limit": 1,
+              "sort": {
+                "keys": "manual"
+              },
+              "placed": [3]
+            }
+          ],
+          "childFilter": {
+            "field": "finished",
+            "operator": "equals",
+            "value": false
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [3],
+        "children": [
+          {
+            "state": "ready",
+            "count": 1
+          }
+        ],
+        "from": [[3, 0]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a union takes one new item from each child in turn",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [12, 3, 7]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "second",
+                "family": "catalog",
+                "items": [1, 3]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "third",
+                "family": "catalog",
+                "items": [9, 7, 5]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 1, 9, 3, 7, 5],
+        "children": [
+          {
+            "state": "ready",
+            "count": 3
+          },
+          {
+            "state": "ready",
+            "count": 2
+          },
+          {
+            "state": "ready",
+            "count": 3
+          }
+        ],
+        "from": [[12, 0], [3, 0], [7, 0], [1, 1], [9, 2], [5, 2]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "under source_order a union puts each child after the earlier ones",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [12, 3, 7]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "second",
+                "family": "catalog",
+                "items": [1, 3]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "third",
+                "family": "catalog",
+                "items": [9, 7, 5]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "source_order"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 3, 7, 1, 9, 5],
+        "children": [
+          {
+            "state": "ready",
+            "count": 3
+          },
+          {
+            "state": "ready",
+            "count": 2
+          },
+          {
+            "state": "ready",
+            "count": 3
+          }
+        ],
+        "from": [[12, 0], [3, 0], [7, 0], [1, 1], [9, 2], [5, 2]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "an intersection keeps the first child's items that every other child gave",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "intersection",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [12, 3, 7, 1]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "second",
+                "family": "catalog",
+                "items": [1, 7, 12]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "third",
+                "family": "catalog",
+                "items": [7, 5, 12]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 7],
+        "children": [
+          {
+            "state": "ready",
+            "count": 4
+          },
+          {
+            "state": "ready",
+            "count": 3
+          },
+          {
+            "state": "ready",
+            "count": 3
+          }
+        ],
+        "from": [[12, 0], [3, 0], [7, 0], [1, 0], [5, 2]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a joined filter keeps only the items known to pass",
+      "definitions": {
+        "filters": {
+          "in-genre": {
+            "joined": true,
+            "condition": {
+              "field": "genres",
+              "operator": "has",
+              "value": {
+                "option": "genre"
+              },
+              "ifUnknown": true
+            }
+          }
+        }
+      },
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [12, 3, 5]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "second",
+                "family": "catalog",
+                "items": [9, 7]
+              }
+            }
+          ],
+          "joinedFilter": {
+            "filter": "in-genre",
+            "options": {
+              "genre": "travel"
+            }
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [12, 9],
+        "children": [
+          {
+            "state": "ready",
+            "count": 3
+          },
+          {
+            "state": "ready",
+            "count": 2
+          }
+        ],
+        "from": [[12, 0], [3, 0], [5, 0], [9, 1], [7, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a negated joined filter still leaves out the item that lacks the data",
+      "definitions": {
+        "filters": {
+          "in-genre": {
+            "joined": true,
+            "condition": {
+              "field": "genres",
+              "operator": "has",
+              "value": {
+                "option": "genre"
+              },
+              "ifUnknown": true
+            }
+          }
+        }
+      },
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [12, 3, 5]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "second",
+                "family": "catalog",
+                "items": [9, 7]
+              }
+            }
+          ],
+          "joinedFilter": {
+            "filter": "in-genre",
+            "options": {
+              "genre": "travel"
+            },
+            "negate": true
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [3, 7],
+        "children": [
+          {
+            "state": "ready",
+            "count": 3
+          },
+          {
+            "state": "ready",
+            "count": 2
+          }
+        ],
+        "from": [[12, 0], [3, 0], [5, 0], [9, 1], [7, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "under random the join stands while no child picks its own",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [12, 3, 7, 1]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "second",
+                "family": "catalog",
+                "items": [9, 5, 14]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "random"
+        },
+        "viewId": "shelf",
+        "seed": 5
+      },
+      "expect": {
+        "ids": [12, 14, 3, 9, 1, 5, 7],
+        "children": [
+          {
+            "state": "ready",
+            "count": 4
+          },
+          {
+            "state": "ready",
+            "count": 3
+          }
+        ],
+        "from": [[12, 0], [3, 0], [7, 0], [1, 0], [9, 1], [5, 1], [14, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "under random the join is shuffled once a child picks its own",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "catalog",
+                "items": [12, 3, 7, 1]
+              },
+              "limit": 3
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "second",
+                "family": "catalog",
+                "items": [9, 5, 14]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "random"
+        },
+        "viewId": "shelf",
+        "seed": 5
+      },
+      "expect": {
+        "ids": [14, 5, 3, 9, 1, 12],
+        "children": [
+          {
+            "state": "ready",
+            "count": 3
+          },
+          {
+            "state": "ready",
+            "count": 3
+          }
+        ],
+        "from": [[12, 0], [3, 0], [1, 0], [9, 1], [5, 1], [14, 1]],
+        "state": "ready"
+      }
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "format": 1,
+  "clock": {
+    "now": 1773099000000,
+    "offsetMinutes": -300
+  },
+  "definitions": {
+    "filters": {
+      "sized": {
+        "condition": {
+          "option": "size",
+          "cases": {
+            "small": {
+              "field": "points",
+              "operator": "lessThanOrEqual",
+              "value": 3
+            },
+            "large": {
+              "field": "points",
+              "operator": "greaterThan",
+              "value": 5
+            }
+          },
+          "otherwise": {
+            "field": "points",
+            "operator": "isKnown"
+          }
+        }
+      },
+      "stale": {
+        "condition": {
+          "field": "updated",
+          "operator": "lessThan",
+          "value": {
+            "secondsAgo": {
+              "option": "age",
+              "default": 86400
+            }
+          }
+        }
+      },
+      "labelled": {
+        "condition": {
+          "match": "all",
+          "conditions": {
+            "option": "labels",
+            "each": {
+              "field": "labels",
+              "operator": "has"
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a choice reads the branch named by its option",
+      "evaluate": {
+        "filter": "sized",
+        "options": {
+          "size": "small"
+        }
+      },
+      "expect": {
+        "true": ["t-101", "t-107", "t-110"],
+        "false": ["t-105", "t-108", "t-103", "t-104"],
+        "unknown": ["t-102"]
+      }
+    },
+    {
+      "name": "a choice reads its last branch for a value no case names",
+      "evaluate": {
+        "filter": "sized",
+        "options": {
+          "size": "huge"
+        }
+      },
+      "expect": {
+        "true": ["t-105", "t-101", "t-108", "t-107", "t-103", "t-110", "t-104"],
+        "false": ["t-102"],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a time a day ago is read from the default of its option",
+      "expand": {
+        "filter": "stale"
+      },
+      "expect": {
+        "field": "updated",
+        "operator": "lessThan",
+        "value": 1773012600000
+      }
+    },
+    {
+      "name": "a stale update is compared like any other time",
+      "evaluate": {
+        "filter": "stale"
+      },
+      "expect": {
+        "true": ["t-101", "t-108", "t-107", "t-103"],
+        "false": ["t-105", "t-102", "t-110"],
+        "unknown": ["t-104"]
+      }
+    },
+    {
+      "name": "a template over stored labels needs every one of them",
+      "evaluate": {
+        "filter": "labelled",
+        "options": {
+          "labels": ["home", "event"]
+        }
+      },
+      "expect": {
+        "true": ["t-103"],
+        "false": ["t-105", "t-101", "t-108", "t-102", "t-107", "t-110"],
+        "unknown": ["t-104"]
+      }
+    },
+    {
+      "name": "a template over an empty list passes every item",
+      "evaluate": {
+        "filter": "labelled",
+        "options": {
+          "labels": []
+        }
+      },
+      "expect": {
+        "true": ["t-105", "t-101", "t-108", "t-102", "t-107", "t-103", "t-110", "t-104"],
+        "false": [],
+        "unknown": []
+      }
+    }
+  ]
+}

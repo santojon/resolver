@@ -1,0 +1,178 @@
+{
+  "format": 1,
+  "fields": {
+    "summary": {
+      "kind": "string"
+    },
+    "owner": {
+      "kind": "string"
+    },
+    "points": {
+      "kind": "number"
+    },
+    "estimate": {
+      "kind": "duration"
+    },
+    "done": {
+      "kind": "boolean"
+    },
+    "labels": {
+      "kind": "set"
+    },
+    "status": {
+      "kind": "enum",
+      "values": ["todo", "doing", "review", "done"]
+    },
+    "due": {
+      "kind": "date"
+    },
+    "updated": {
+      "kind": "datetime"
+    },
+    "blocked": {
+      "kind": "boolean"
+    },
+    "note": {
+      "kind": "string"
+    }
+  },
+  "items": [
+    {
+      "id": "t-105",
+      "values": {
+        "summary": "paint fence",
+        "owner": "design",
+        "points": 5,
+        "estimate": 7200,
+        "done": false,
+        "labels": ["home", "outdoor"],
+        "status": "doing",
+        "due": "2026-03-10",
+        "updated": 1773079200000,
+        "blocked": false,
+        "note": "needs primer"
+      }
+    },
+    {
+      "id": "t-101",
+      "values": {
+        "summary": "book venue",
+        "owner": "finance",
+        "points": 3,
+        "estimate": 1800,
+        "done": true,
+        "labels": ["event"],
+        "status": "done",
+        "due": "2026-03-01",
+        "updated": 1772355600000,
+        "blocked": false,
+        "note": "Ёлка для зала!"
+      }
+    },
+    {
+      "id": "t-108",
+      "values": {
+        "summary": "tune piano",
+        "owner": "design",
+        "points": 8,
+        "estimate": {
+          "state": "loading"
+        },
+        "done": false,
+        "labels": [],
+        "status": "todo",
+        "due": {
+          "state": "unknown"
+        },
+        "updated": {
+          "state": "stale",
+          "value": 1771588800000
+        },
+        "blocked": true
+      }
+    },
+    {
+      "id": "t-102",
+      "values": {
+        "summary": "file report",
+        "owner": "legal",
+        "points": {
+          "state": "absent"
+        },
+        "estimate": 3600,
+        "done": false,
+        "labels": ["work", "urgent"],
+        "status": "review",
+        "due": "2026-03-09",
+        "updated": 1773099000000,
+        "blocked": false,
+        "note": "Κλειδί στο γραφείο"
+      }
+    },
+    {
+      "id": "t-107",
+      "values": {
+        "summary": "mend net",
+        "owner": "support",
+        "points": 1,
+        "estimate": 900,
+        "done": true,
+        "labels": ["home"],
+        "status": "done",
+        "due": "2026-02-28",
+        "updated": 1772297100000,
+        "blocked": {
+          "state": "offline"
+        }
+      }
+    },
+    {
+      "id": "t-103",
+      "values": {
+        "summary": "host dinner",
+        "owner": "finance",
+        "points": 5,
+        "estimate": 10800,
+        "done": false,
+        "labels": ["event", "home"],
+        "status": "paused",
+        "due": "2026-03-15",
+        "updated": 1772956800000,
+        "blocked": true,
+        "note": "デザートは冷蔵庫"
+      }
+    },
+    {
+      "id": "t-110",
+      "values": {
+        "summary": "send parcel",
+        "owner": "research",
+        "points": 2,
+        "estimate": 1200,
+        "done": {
+          "state": "error"
+        },
+        "labels": ["work"],
+        "status": "doing",
+        "due": "2026-03-09",
+        "updated": 1773104400000,
+        "blocked": false
+      }
+    },
+    {
+      "id": "t-104",
+      "values": {
+        "summary": "learn chords",
+        "points": 13,
+        "estimate": 86400,
+        "done": false,
+        "labels": {
+          "state": "known"
+        },
+        "status": "todo",
+        "due": "2026-04-01",
+        "blocked": true
+      }
+    }
+  ]
+}

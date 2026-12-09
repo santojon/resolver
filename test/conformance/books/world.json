@@ -1,0 +1,229 @@
+{
+  "format": 1,
+  "fields": {
+    "title": {
+      "kind": "string"
+    },
+    "pages": {
+      "kind": "number"
+    },
+    "finished": {
+      "kind": "boolean"
+    },
+    "progress": {
+      "kind": "percentage"
+    },
+    "genres": {
+      "kind": "set"
+    },
+    "format": {
+      "kind": "enum",
+      "values": ["paper", "digital", "audio"]
+    },
+    "bought": {
+      "kind": "date"
+    },
+    "opened": {
+      "kind": "datetime"
+    },
+    "archived": {
+      "kind": "boolean"
+    },
+    "shelf": {
+      "kind": "string"
+    }
+  },
+  "roles": {
+    "name": "title",
+    "hidden": "archived"
+  },
+  "items": [
+    {
+      "id": 12,
+      "values": {
+        "title": "mild thunder",
+        "pages": 320,
+        "finished": true,
+        "progress": 100,
+        "genres": ["drama", "travel"],
+        "format": "paper",
+        "bought": "2026-10-15",
+        "opened": 1792056600000,
+        "archived": false,
+        "shelf": "Café Noir"
+      }
+    },
+    {
+      "id": 3,
+      "values": {
+        "title": "bent ladder",
+        "pages": 96,
+        "finished": false,
+        "progress": 40,
+        "genres": ["poetry"],
+        "format": "digital",
+        "bought": "2026-10-08",
+        "opened": 1792020600000,
+        "archived": false,
+        "shelf": "cafe noir"
+      }
+    },
+    {
+      "id": 7,
+      "values": {
+        "title": "tin sparrow",
+        "pages": 212,
+        "finished": false,
+        "progress": 0,
+        "genres": [],
+        "format": "audio",
+        "bought": "2026-09-30",
+        "opened": {
+          "state": "unknown"
+        },
+        "archived": false,
+        "shelf": "ÉTAGÈRE 7"
+      }
+    },
+    {
+      "id": 1,
+      "values": {
+        "title": "cold lantern",
+        "pages": {
+          "state": "loading"
+        },
+        "finished": true,
+        "progress": 100,
+        "genres": ["drama"],
+        "format": "paper",
+        "bought": 1791943200000,
+        "opened": "2026-10-14",
+        "archived": false,
+        "shelf": "полка"
+      }
+    },
+    {
+      "id": 9,
+      "values": {
+        "title": "salt ledger",
+        "pages": 540,
+        "finished": {
+          "state": "stale",
+          "value": false
+        },
+        "progress": {
+          "state": "stale",
+          "value": 75
+        },
+        "genres": ["history", "travel"],
+        "format": "folio",
+        "bought": "2025-12-31",
+        "opened": 1792108800000,
+        "archived": true,
+        "shelf": "top-shelf/2"
+      }
+    },
+    {
+      "id": 5,
+      "values": {
+        "title": "hollow drum",
+        "pages": {
+          "state": "error",
+          "value": 150
+        },
+        "finished": false,
+        "progress": {
+          "state": "unknown"
+        },
+        "genres": {
+          "state": "offline"
+        },
+        "format": "digital",
+        "bought": {
+          "state": "absent"
+        },
+        "opened": 1790812800000,
+        "archived": false
+      }
+    },
+    {
+      "id": 14,
+      "values": {
+        "title": "pale anchor",
+        "pages": 212,
+        "finished": true,
+        "progress": 100,
+        "genres": ["Drama", "poetry"],
+        "format": {
+          "state": "loading"
+        },
+        "bought": "2026-10-14",
+        "opened": 1792065600000,
+        "archived": {
+          "state": "unknown",
+          "value": true
+        },
+        "shelf": "Ράφι: Πάνω"
+      }
+    },
+    {
+      "id": 8,
+      "values": {
+        "title": {
+          "state": "loading"
+        },
+        "pages": {
+          "state": "known"
+        },
+        "progress": {
+          "state": "stale"
+        },
+        "genres": ["travel"],
+        "format": "audio",
+        "bought": "2026-10-09",
+        "archived": true,
+        "shelf": "書棚"
+      }
+    },
+    {
+      "id": 2,
+      "values": {
+        "title": "mild thunder",
+        "pages": 64,
+        "finished": false,
+        "progress": 10,
+        "genres": ["drama"],
+        "format": "digital",
+        "bought": "2026-10-01",
+        "opened": 1790812799999,
+        "archived": false,
+        "shelf": "noir"
+      }
+    },
+    {
+      "id": 10,
+      "values": {
+        "title": "jade thimble",
+        "pages": 150,
+        "finished": true,
+        "progress": 100,
+        "genres": ["poetry", "history", "travel"],
+        "format": "audio",
+        "bought": "2026-10-15",
+        "opened": 1792033200000,
+        "archived": false,
+        "shelf": 7
+      }
+    }
+  ],
+  "outside": [
+    {
+      "id": 88,
+      "values": {
+        "title": "far harbor",
+        "pages": 1000,
+        "finished": true
+      }
+    }
+  ]
+}

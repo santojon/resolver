@@ -1,0 +1,250 @@
+{
+  "format": 1,
+  "families": {
+    "inventory": {
+      "membership": "library"
+    }
+  },
+  "clock": {
+    "now": 1798756200000,
+    "offsetMinutes": 120
+  },
+  "definitions": {
+    "filters": {
+      "fits": {
+        "joined": true,
+        "condition": {
+          "match": "any",
+          "conditions": {
+            "option": "sizes",
+            "each": {
+              "field": "sizes",
+              "operator": "has"
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "the name dedupe runs inside each child and again on the joined list",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "inventory",
+                "items": [22, 21]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "second",
+                "family": "inventory",
+                "items": [24, 28, 27]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "dedupeByName": true,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [21, 27],
+        "children": [
+          {
+            "state": "ready",
+            "count": 1
+          },
+          {
+            "state": "ready",
+            "count": 2
+          }
+        ],
+        "from": [[21, 0], [24, 1], [27, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "an intersection keeps what a filter and an inventory both gave",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "intersection",
+          "children": [
+            {
+              "source": {
+                "kind": "filter",
+                "condition": {
+                  "field": "stock",
+                  "operator": "greaterThan",
+                  "value": 0
+                }
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "shelf",
+                "family": "inventory",
+                "items": [22, 21, 34, 77]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [21, 34],
+        "children": [
+          {
+            "state": "ready",
+            "count": 9
+          },
+          {
+            "state": "ready",
+            "count": 3
+          }
+        ],
+        "from": [
+          [21, 0],
+          [22, 1],
+          [24, 0],
+          [27, 0],
+          [28, 0],
+          [29, 0],
+          [31, 0],
+          [33, 0],
+          [34, 0],
+          [35, 0]
+        ],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a joined filter leaves out an item whose sizes are not known",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "first",
+                "family": "inventory",
+                "items": [21, 27, 31]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "second",
+                "family": "inventory",
+                "items": [28]
+              }
+            }
+          ],
+          "joinedFilter": {
+            "filter": "fits",
+            "options": {
+              "sizes": [40]
+            }
+          }
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [21, 28],
+        "children": [
+          {
+            "state": "ready",
+            "count": 3
+          },
+          {
+            "state": "ready",
+            "count": 1
+          }
+        ],
+        "from": [[21, 0], [27, 0], [31, 0], [28, 1]],
+        "state": "ready"
+      }
+    },
+    {
+      "name": "a composite inside a composite follows the sort it is given",
+      "resolve": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "composite",
+                "combine": "union",
+                "children": [
+                  {
+                    "source": {
+                      "kind": "provided",
+                      "id": "first",
+                      "family": "inventory",
+                      "items": [31, 21]
+                    }
+                  },
+                  {
+                    "source": {
+                      "kind": "provided",
+                      "id": "second",
+                      "family": "inventory",
+                      "items": [22]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "third",
+                "family": "inventory",
+                "items": [28]
+              }
+            }
+          ]
+        },
+        "limit": 20,
+        "sort": {
+          "keys": "price"
+        },
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": [28, 31, 22, 21],
+        "children": [
+          {
+            "state": "ready",
+            "count": 3
+          },
+          {
+            "state": "ready",
+            "count": 1
+          }
+        ],
+        "from": [[31, 0], [22, 0], [21, 0], [28, 1]],
+        "state": "ready"
+      }
+    }
+  ]
+}

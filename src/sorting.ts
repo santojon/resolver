@@ -1,25 +1,40 @@
 // Sorting item ids: keys a definition gives, field keys, order providers' answers, a seeded random
 // order and the manual order. Equal keys keep their incoming order.
 import { knownValue } from "./cells";
+import { type Collation, type TextCompare, textCompare } from "./collation";
 import { evaluate } from "./conditions";
 import { definitionCondition } from "./definitions";
+import type { Definitions, SortPart } from "./definition-types";
 import { seededShuffle } from "./random";
-import type { ItemId, Clock, Definitions, FieldType, Snapshot, Sort, SortPart } from "./types";
+import type { Clock, FieldType, AnyId, Snapshot } from "./snapshot-types";
+import type { Sort } from "./source-types";
+import { own } from "./own";
 
-type Compare = (a: ItemId, b: ItemId) => number;
+type Compare = (a: AnyId, b: AnyId) => number;
 type Key = number | string | undefined;
 
 /** What a sort reads: the snapshot, the definitions, the providers' orders and the random seed. */
-export interface SortContext {
-  readonly snapshot: Snapshot;
+export interface SortContext<Id extends number | string = number> {
+  /** Where field keys read the items' values. */
+  readonly snapshot: Snapshot<Id>;
+  /** What the defined keys mean. */
   readonly definitions?: Definitions;
-  readonly orders?: Readonly<Record<string, readonly ItemId[]>>;
+  /** The order each provider gave, by sort key. */
+  readonly orders?: Readonly<Record<string, readonly Id[]>>;
   /** The order the manual key alone stands on. */
   readonly nameSort?: Sort;
+  /** With the view's id, sets the random order. */
   readonly seed: number;
+  /** The view the order is for. */
   readonly viewId: string;
+  /** The time a condition part reads; the epoch at offset zero without it. */
   readonly clock?: Clock;
+  /** How text orders; the runtime's default without it. */
+  readonly collation?: Collation;
 }
+
+// The context as the sort reads it, with the text order worked out once.
+type Sorting = SortContext<AnyId> & { readonly text: TextCompare };
 
 const ORDER_ONLY = new Set(["manual", "random", "source_order"]);
 const EPOCH: Clock = { now: 0, offsetMinutes: 0 };
@@ -31,9 +46,9 @@ function compareMissing(x: Key, y: Key): number {
 
 const ascending = (x: number | string, y: number | string): number => (x < y ? -1 : x > y ? 1 : 0);
 
-const compareKeys = (x: Key, y: Key): number => {
+const compareKeys = (x: Key, y: Key, text: TextCompare): number => {
   if (x === undefined || y === undefined) return compareMissing(x, y);
-  if (typeof x === "string" && typeof y === "string") return x.localeCompare(y);
+  if (typeof x === "string" && typeof y === "string") return text(x, y);
   return ascending(x, y);
 };
 
@@ -43,17 +58,36 @@ function plainKey(value: unknown): Key {
   return typeof value === "number" || typeof value === "string" ? value : undefined;
 }
 
+// A value outside an enum's declared ones has no place among them, and orders as no value.
+function placeAmong(values: readonly string[], value: string): Key {
+  const place = values.indexOf(value);
+  return place < 0 ? undefined : place;
+}
+
 function keyOf(type: FieldType | undefined, value: unknown): Key {
   if (value === undefined) return undefined;
-  if (type?.kind === "enum") return type.values.indexOf(String(value));
+  if (type?.kind === "enum") return placeAmong(type.values, String(value));
   return plainKey(value);
 }
 
+// A sort compares each item many times; its key is read on the first.
+function once<V>(read: (item: AnyId) => V): (item: AnyId) => V {
+  const known = new Map<AnyId, V>();
+  return (item) => {
+    if (known.has(item)) return known.get(item) as V;
+    const value = read(item);
+    known.set(item, value);
+    return value;
+  };
+}
+
 // The items with no value stay last in the direction of the compare.
-function byKey(key: (item: ItemId) => Key, sign: number): Compare {
+function byKey(read: (item: AnyId) => Key, sign: number, text: TextCompare): Compare {
+  const key = once(read);
   return (a, b) => {
     const [x, y] = [key(a), key(b)];
-    return x === undefined || y === undefined ? compareKeys(x, y) : sign * compareKeys(x, y);
+    const order = compareKeys(x, y, text);
+    return x === undefined || y === undefined ? order : sign * order;
   };
 }
 
@@ -70,102 +104,112 @@ function inTurn(compares: readonly Compare[]): Compare {
 function conditionCompare(
   part: Extract<SortPart, { condition: unknown }>,
   sign: number,
-  ctx: SortContext,
+  ctx: Sorting,
 ): Compare {
   const clock = ctx.clock ?? EPOCH;
   const condition = definitionCondition(part.condition, clock);
-  const passes = (item: ItemId) =>
-    condition && evaluate(condition, item, ctx.snapshot, clock) === true ? 1 : 0;
+  const passes = once((item: AnyId) =>
+    condition && evaluate(condition, item, ctx.snapshot, clock) === true ? 1 : 0,
+  );
   return (a, b) => sign * (passes(a) - passes(b));
 }
 
-function partCompare(part: SortPart, ctx: SortContext): Compare {
-  const sign = part.descending ? -1 : 1;
+function partCompare(part: SortPart, reversed: boolean, ctx: Sorting): Compare {
+  const sign = (part.descending === true) === reversed ? 1 : -1;
   if ("condition" in part) return conditionCompare(part, sign, ctx);
   const { snapshot: s } = ctx;
-  const type = s.fields[part.field];
-  return byKey((item) => keyOf(type, knownValue(s, item, part.field) ?? part.unknownAs), sign);
+  const type = own(s.fields, part.field);
+  const key = (item: AnyId) => keyOf(type, knownValue(s, item, part.field) ?? part.unknownAs);
+  return byKey(key, sign, ctx.text);
 }
 
-function definedCompare(key: string, ctx: SortContext): Compare | undefined {
-  const parts = ctx.definitions?.sorts?.[key]?.parts;
-  return parts && inTurn(parts.map((part) => partCompare(part, ctx)));
+// Reversed, each part orders the other way, and the items with neither a value nor a stand-in
+// stay last.
+function definedCompare(key: string, ctx: Sorting, reversed = false): Compare | undefined {
+  const parts = own(ctx.definitions?.sorts, key)?.parts;
+  return parts && inTurn(parts.map((part) => partCompare(part, reversed, ctx)));
 }
 
 // A field's known values in order, the items without one last in both directions.
-function fieldCompare(type: FieldType, field: string, reversed: boolean, s: Snapshot): Compare {
-  return byKey((item) => keyOf(type, knownValue(s, item, field)), reversed ? -1 : 1);
+function fieldCompare(type: FieldType, field: string, reversed: boolean, ctx: Sorting): Compare {
+  const s = ctx.snapshot;
+  return byKey((item) => keyOf(type, knownValue(s, item, field)), reversed ? -1 : 1, ctx.text);
 }
 
-function providerCompare(order: readonly ItemId[], reversed: boolean): Compare {
+function providerCompare(order: readonly AnyId[], reversed: boolean): Compare {
   const place = new Map(order.map((id, i) => [id, i] as const));
-  const at = (item: ItemId) => place.get(item) ?? Number.MAX_SAFE_INTEGER;
+  const at = (item: AnyId) => place.get(item) ?? Number.MAX_SAFE_INTEGER;
   return (a, b) => (reversed ? -1 : 1) * (at(a) - at(b));
 }
 
 /** Whether a sort key is held: defined, one of every source's orders, a field or a provider's. */
 export function holdsSortKey(
   key: string,
-  ctx: Pick<SortContext, "snapshot" | "orders" | "definitions">,
+  ctx: Pick<SortContext<AnyId>, "snapshot" | "orders" | "definitions">,
 ): boolean {
   return (
-    !!ctx.definitions?.sorts?.[key] ||
+    !!own(ctx.definitions?.sorts, key) ||
     ORDER_ONLY.has(key) ||
-    key in ctx.snapshot.fields ||
-    !!ctx.orders?.[key]
+    Object.hasOwn(ctx.snapshot.fields, key) ||
+    !!own(ctx.orders, key)
   );
 }
 
+/** The keys of a sort as written, a blank one included. */
+export const writtenKeys = (sort: Sort | undefined): string[] =>
+  sort ? (Array.isArray(sort.keys) ? [...sort.keys] : [sort.keys as string]) : [];
+
+/** The key a sort starts with. */
+export const primaryKey = (sort: Sort | undefined): string | undefined => writtenKeys(sort)[0];
+
 const keysOf = (sort: Sort): string[] =>
-  (Array.isArray(sort.keys) ? sort.keys : [sort.keys]).filter(
-    (k) => typeof k === "string" && k !== "",
-  );
+  writtenKeys(sort).filter((k) => typeof k === "string" && k !== "");
 const reverseAt = (sort: Sort, i: number): boolean =>
   Array.isArray(sort.reverse) ? sort.reverse[i] === true : sort.reverse === true;
 
-const flip =
-  (compare: Compare): Compare =>
-  (a, b) =>
-    -compare(a, b);
-
-function keyCompare(key: string, reversed: boolean, ctx: SortContext): Compare | undefined {
-  const defined = definedCompare(key, ctx);
-  if (defined) return reversed ? flip(defined) : defined;
-  const type = ctx.snapshot.fields[key];
-  if (type) return fieldCompare(type, key, reversed, ctx.snapshot);
-  const order = ctx.orders?.[key];
+function keyCompare(key: string, reversed: boolean, ctx: Sorting): Compare | undefined {
+  const defined = definedCompare(key, ctx, reversed);
+  if (defined) return defined;
+  const type = own(ctx.snapshot.fields, key);
+  if (type) return fieldCompare(type, key, reversed, ctx);
+  const order = own(ctx.orders, key);
   return order ? providerCompare(order, reversed) : undefined;
 }
 
 /** The comparator of one key in a chain; manual, random and `source_order` have none. */
-function comparator(key: string, reversed: boolean, ctx: SortContext): Compare | undefined {
+function comparator(key: string, reversed: boolean, ctx: Sorting): Compare | undefined {
   return ORDER_ONLY.has(key) ? undefined : keyCompare(key, reversed, ctx);
 }
 
-function sortOrderOnly(
-  ids: readonly ItemId[],
+function sortOrderOnly<Id extends AnyId>(
+  ids: readonly Id[],
   key: string,
   reversed: boolean,
-  ctx: SortContext,
-): ItemId[] {
+  ctx: Sorting,
+): Id[] {
   if (key === "random") return seededShuffle(ids, ctx.seed, ctx.viewId);
   if (key === "source_order") return reversed ? [...ids].reverse() : [...ids];
-  // Alone, the manual key orders by name: the manual order goes over it.
-  return ctx.nameSort ? sortIds(ids, ctx.nameSort, ctx) : [...ids];
+  // Alone, the manual key orders by name: the manual order goes over it. The name sort cannot
+  // stand on itself, so inside it the key holds nothing.
+  return ctx.nameSort ? ordered(ids, ctx.nameSort, { ...ctx, nameSort: undefined }) : [...ids];
 }
 
 // A defined key reversed alone reverses the whole order, its ties included.
-function sortDefined(ids: readonly ItemId[], defined: Compare, reversed: boolean): ItemId[] {
+function sortDefined<Id extends AnyId>(
+  ids: readonly Id[],
+  defined: Compare,
+  reversed: boolean,
+): Id[] {
   const sorted = [...ids].sort(defined);
   return reversed ? sorted.reverse() : sorted;
 }
 
-function sortByKey(
-  ids: readonly ItemId[],
+function sortByKey<Id extends AnyId>(
+  ids: readonly Id[],
   key: string,
   reversed: boolean,
-  ctx: SortContext,
-): ItemId[] {
+  ctx: Sorting,
+): Id[] {
   if (ORDER_ONLY.has(key)) return sortOrderOnly(ids, key, reversed, ctx);
   const defined = definedCompare(key, ctx);
   if (defined) return sortDefined(ids, defined, reversed);
@@ -173,11 +217,7 @@ function sortByKey(
   return compare ? [...ids].sort(compare) : [...ids];
 }
 
-export function sortIds(
-  ids: readonly ItemId[],
-  sort: Sort | undefined,
-  ctx: SortContext,
-): ItemId[] {
+function ordered<Id extends AnyId>(ids: readonly Id[], sort: Sort | undefined, ctx: Sorting): Id[] {
   const keys = sort ? keysOf(sort) : [];
   if (!sort || keys.length === 0) return [...ids];
   if (keys.length === 1) return sortByKey(ids, keys[0] as string, reverseAt(sort, 0), ctx);
@@ -185,12 +225,21 @@ export function sortIds(
   return [...ids].sort(inTurn(compares));
 }
 
+/** The ids in the order of a sort; ids of either kind, as the snapshot holds them. */
+export function sortIds<Id extends number | string = number>(
+  ids: readonly Id[],
+  sort: Sort | undefined,
+  ctx: SortContext<Id>,
+): Id[] {
+  return ordered(ids, sort, { ...ctx, text: textCompare(ctx.collation) } as Sorting);
+}
+
 /** The manual order over a base order: placed items the source gives, the others, then the rest. */
-export function placeManually(
-  ids: readonly ItemId[],
-  manualOrder: readonly ItemId[] | undefined,
-  hidden?: ReadonlySet<ItemId>,
-): ItemId[] {
+export function placeManually<Id extends number | string = number>(
+  ids: readonly Id[],
+  manualOrder: readonly Id[] | undefined,
+  hidden?: ReadonlySet<Id>,
+): Id[] {
   if (!manualOrder?.length) return [...ids];
   const seen = new Set(manualOrder);
   const placed = [...seen].filter((id) => !hidden?.has(id));

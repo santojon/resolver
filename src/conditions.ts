@@ -1,23 +1,11 @@
-// The condition tree: field and clock conditions may give unknown, and groups join them with
+// The answer of a condition: field and clock conditions may give unknown, and groups join them with
 // three-valued logic. A filter condition reaches here only when no definition read it, and is
 // absent.
-import { evaluateClock, nextHourChange } from "./clock";
-import { evaluateField, type Truth } from "./fields";
-import type {
-  ItemId,
-  ClockCondition,
-  Clock,
-  Condition,
-  ConditionGroup,
-  FilterCondition,
-  Snapshot,
-} from "./types";
-
-export const MAX_DEPTH = 32;
-
-export const isGroup = (c: Condition): c is ConditionGroup => "match" in c;
-export const isFilter = (c: Condition): c is FilterCondition => "filter" in c;
-export const isClock = (c: Condition): c is ClockCondition => "clock" in c;
+import { evaluateClock } from "./clock";
+import type { Condition, ConditionGroup, Truth } from "./condition-types";
+import { evaluateField } from "./fields";
+import type { Clock, Snapshot } from "./snapshot-types";
+import { isClock, isFilter, type Leaf, type Walk, walk } from "./tree";
 
 const finiteOr = (n: unknown, fallback: number) =>
   typeof n === "number" && Number.isFinite(n) ? n : fallback;
@@ -43,74 +31,71 @@ function weighted(group: ConditionGroup, truths: Truth[]): Truth {
   return most < threshold ? false : undefined;
 }
 
+// A bound left out is none, and one that is no whole number leaves the group unknown.
+function bound(stated: unknown, open: number): number | undefined {
+  if (stated === undefined || stated === null) return open;
+  return typeof stated === "number" && Number.isInteger(stated) ? stated : undefined;
+}
+
+/** The count join. As many conditions pass as are true, or up to as many more as are unknown:
+ *  false when no such count is within the bounds, true when every one is. */
+export function counted(group: ConditionGroup, truths: Truth[]): Truth {
+  const atLeast = bound(group.atLeast, 0);
+  const atMost = bound(group.atMost, truths.length);
+  if (atLeast === undefined || atMost === undefined) return undefined;
+  const least = truths.filter((truth) => truth === true).length;
+  const most = truths.length - truths.filter((truth) => truth === false).length;
+  if (Math.max(least, atLeast) > Math.min(most, atMost)) return false;
+  return atLeast <= least && most <= atMost ? true : undefined;
+}
+
 function joined(group: ConditionGroup, truths: Truth[]): Truth {
   if (group.match === "weighted") return weighted(group, truths);
+  if (group.match === "count") return counted(group, truths);
   const decisive = group.match === "any";
   if (truths.includes(decisive)) return decisive;
   return truths.includes(undefined) ? undefined : !decisive;
 }
 
-function evaluateGroup(
-  c: ConditionGroup,
-  item: ItemId,
-  s: Snapshot,
-  clock: Clock,
-  depth: number,
-): Truth {
-  if (c.conditions.length === 0 && c.match !== "weighted") return true;
-  const truth = joined(
-    c,
-    c.conditions.map((x) => evaluate(x, item, s, clock, depth + 1)),
-  );
-  return truth === undefined || !c.negate ? truth : !truth;
+function groupTruth(group: ConditionGroup, truths: Truth[]): Truth {
+  const truth = joined(group, truths);
+  return truth === undefined || !group.negate ? truth : !truth;
 }
 
+const unknown = (): Truth => undefined;
+
 /** True, false or unknown for one item. */
-export function evaluate(c: Condition, item: ItemId, s: Snapshot, clock: Clock, depth = 0): Truth {
-  if (depth > MAX_DEPTH || isFilter(c)) return undefined;
-  if (isClock(c)) return evaluateClock(c, clock);
-  return isGroup(c) ? evaluateGroup(c, item, s, clock, depth) : evaluateField(c, item, s, clock);
+export function evaluate<Id extends number | string = number>(
+  c: Condition,
+  item: Id,
+  s: Snapshot<Id>,
+  clock: Clock,
+  depth = 0,
+): Truth {
+  const leaf = (x: Leaf): Truth => {
+    if (isFilter(x)) return undefined;
+    return isClock(x) ? evaluateClock(x, clock) : evaluateField(x, item, s, clock);
+  };
+  return walk(c, { leaf, group: groupTruth, cut: unknown }, depth);
 }
 
 /** The items a condition passes; an unknown at the top leaves the item out. */
-export function passing(
+export function passing<Id extends number | string = number>(
   c: Condition | undefined,
-  items: readonly ItemId[],
-  s: Snapshot,
+  items: readonly Id[],
+  s: Snapshot<Id>,
   clock: Clock,
-): ItemId[] {
+): Id[] {
   return c ? items.filter((item) => evaluate(c, item, s, clock) === true) : [...items];
 }
 
-/** Every filter type the tree still names, at any depth. */
-export function filterTypes(c: Condition | undefined, depth = 0, out: string[] = []): string[] {
-  if (!c || depth > MAX_DEPTH) return out;
-  if (isGroup(c)) {
-    c.conditions.forEach((x) => {
-      filterTypes(x, depth + 1, out);
-    });
-    return out;
-  }
-  if (isFilter(c)) out.push(c.filter || "(empty)");
-  return out;
-}
+const TYPES: Walk<string[]> = {
+  leaf: (c) => (isFilter(c) ? [c.filter || "(empty)"] : []),
+  group: (_, members) => members.flat(),
+  cut: () => [],
+};
 
-function readsClock(c: Condition, depth = 0): boolean {
-  if (depth > MAX_DEPTH) return false;
-  if (isClock(c)) return true;
-  return isGroup(c) && c.conditions.some((x) => readsClock(x, depth + 1));
-}
-
-/**
- * The first start of a local hour, up to eight days ahead, at which the condition gives the item
- * another result; undefined when it reads no clock or never changes.
- */
-export function nextChange(
-  c: Condition,
-  item: ItemId,
-  s: Snapshot,
-  clock: Clock,
-): number | undefined {
-  if (!readsClock(c)) return undefined;
-  return nextHourChange(clock, (at) => evaluate(c, item, s, at));
+/** Every filter type the tree still names, as far as it is read. */
+export function filterTypes(c: Condition | undefined): string[] {
+  return c ? walk(c, TYPES) : [];
 }

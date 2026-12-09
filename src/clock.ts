@@ -1,7 +1,7 @@
 // Clock conditions: the request's clock read in local time, and the next hour at which a condition
 // over a snapshot gives another result.
-import type { Truth } from "./fields";
-import type { ClockCondition, Clock } from "./types";
+import type { ClockCondition, Truth } from "./condition-types";
+import type { Clock } from "./snapshot-types";
 
 const HOUR_MS = 3_600_000;
 const HOURS_AHEAD = 192;
@@ -65,6 +65,9 @@ export function hourStart(clock: Clock): number {
   const local = clock.now + clock.offsetMinutes * 60_000;
   return clock.now - (((local % HOUR_MS) + HOUR_MS) % HOUR_MS);
 }
+
+/** The last start of a local hour compared, eight days ahead. */
+export const lastHourCompared = (clock: Clock): number => hourStart(clock) + HOURS_AHEAD * HOUR_MS;
 
 /**
  * The first start of a local hour, up to eight days ahead, at which `result` differs from its

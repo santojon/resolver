@@ -1,0 +1,559 @@
+{
+  "format": 1,
+  "families": {
+    "project": {
+      "membership": "libraryIfFiltered",
+      "hidden": "leaveOutUnlessAsked",
+      "condition": "skip",
+      "dedupe": "added",
+      "total": "counted"
+    }
+  },
+  "clock": {
+    "now": 1773099000000,
+    "offsetMinutes": -300
+  },
+  "cases": [
+    {
+      "name": "an estimate lies between two bounds",
+      "evaluate": {
+        "field": "estimate",
+        "operator": "between",
+        "value": [1800, 7200]
+      },
+      "expect": {
+        "true": ["t-105", "t-101", "t-102"],
+        "false": ["t-107", "t-103", "t-110", "t-104"],
+        "unknown": ["t-108"]
+      }
+    },
+    {
+      "name": "a status outside the declared ones is none of them",
+      "evaluate": {
+        "field": "status",
+        "operator": "isAnyOf",
+        "value": ["todo", "doing"]
+      },
+      "expect": {
+        "true": ["t-105", "t-108", "t-110", "t-104"],
+        "false": ["t-101", "t-102", "t-107", "t-103"],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a set known without a value is unknown to hasAllOf",
+      "evaluate": {
+        "field": "labels",
+        "operator": "hasAllOf",
+        "value": ["home"]
+      },
+      "expect": {
+        "true": ["t-105", "t-107", "t-103"],
+        "false": ["t-101", "t-108", "t-102", "t-110"],
+        "unknown": ["t-104"]
+      }
+    },
+    {
+      "name": "a due day is before a day only when earlier",
+      "evaluate": {
+        "field": "due",
+        "operator": "before",
+        "value": "2026-03-10"
+      },
+      "expect": {
+        "true": ["t-101", "t-102", "t-107", "t-110"],
+        "false": ["t-105", "t-103", "t-104"],
+        "unknown": ["t-108"]
+      }
+    },
+    {
+      "name": "an update in the small hours of the next day is still today west of UTC",
+      "evaluate": {
+        "field": "updated",
+        "operator": "withinLastDays",
+        "value": 0
+      },
+      "expect": {
+        "true": ["t-105", "t-102", "t-110"],
+        "false": ["t-101", "t-108", "t-107", "t-103"],
+        "unknown": ["t-104"]
+      }
+    },
+    {
+      "name": "a note some items lack is unknown for them",
+      "evaluate": {
+        "field": "note",
+        "operator": "isUnknown"
+      },
+      "expect": {
+        "true": ["t-108", "t-107", "t-110", "t-104"],
+        "false": ["t-105", "t-101", "t-102", "t-103"],
+        "unknown": []
+      }
+    },
+    {
+      "name": "without marks a note in Cyrillic loses its accent and its punctuation",
+      "evaluate": {
+        "field": "note",
+        "operator": "isAnyOf",
+        "value": ["елка для зала"],
+        "matchMarks": false
+      },
+      "expect": {
+        "true": ["t-101"],
+        "false": ["t-105", "t-102", "t-103"],
+        "unknown": ["t-108", "t-107", "t-110", "t-104"]
+      }
+    },
+    {
+      "name": "without marks a note in Greek is compared without case or accents",
+      "evaluate": {
+        "field": "note",
+        "operator": "startsWith",
+        "value": "ΚΛΕΙΔΙ",
+        "matchMarks": false
+      },
+      "expect": {
+        "true": ["t-102"],
+        "false": ["t-105", "t-101", "t-103"],
+        "unknown": ["t-108", "t-107", "t-110", "t-104"]
+      }
+    },
+    {
+      "name": "without marks a note holds its CJK characters",
+      "evaluate": {
+        "field": "note",
+        "operator": "contains",
+        "value": "冷蔵庫",
+        "matchMarks": false
+      },
+      "expect": {
+        "true": ["t-103"],
+        "false": ["t-105", "t-101", "t-102"],
+        "unknown": ["t-108", "t-107", "t-110", "t-104"]
+      }
+    },
+    {
+      "name": "without marks a kana loses its voicing mark",
+      "evaluate": {
+        "field": "note",
+        "operator": "isAnyOf",
+        "value": ["テサートは冷蔵庫"],
+        "matchMarks": false
+      },
+      "expect": {
+        "true": ["t-103"],
+        "false": ["t-105", "t-101", "t-102"],
+        "unknown": ["t-108", "t-107", "t-110", "t-104"]
+      }
+    },
+    {
+      "name": "any stays unknown when one member fails and the other is unknown",
+      "evaluate": {
+        "match": "any",
+        "conditions": [
+          {
+            "field": "blocked",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "done",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      },
+      "expect": {
+        "true": ["t-101", "t-108", "t-107", "t-103", "t-104"],
+        "false": ["t-105", "t-102"],
+        "unknown": ["t-110"]
+      }
+    },
+    {
+      "name": "a condition 32 groups deep is still read",
+      "evaluate": {
+        "match": "all",
+        "conditions": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "match": "all",
+                "conditions": [
+                  {
+                    "match": "all",
+                    "conditions": [
+                      {
+                        "match": "all",
+                        "conditions": [
+                          {
+                            "match": "all",
+                            "conditions": [
+                              {
+                                "match": "all",
+                                "conditions": [
+                                  {
+                                    "match": "all",
+                                    "conditions": [
+                                      {
+                                        "match": "all",
+                                        "conditions": [
+                                          {
+                                            "match": "all",
+                                            "conditions": [
+                                              {
+                                                "match": "all",
+                                                "conditions": [
+                                                  {
+                                                    "match": "all",
+                                                    "conditions": [
+                                                      {
+                                                        "match": "all",
+                                                        "conditions": [
+                                                          {
+                                                            "match": "all",
+                                                            "conditions": [
+                                                              {
+                                                                "match": "all",
+                                                                "conditions": [
+                                                                  {
+                                                                    "match": "all",
+                                                                    "conditions": [
+                                                                      {
+                                                                        "match": "all",
+                                                                        "conditions": [
+                                                                          {
+                                                                            "match": "all",
+                                                                            "conditions": [
+                                                                              {
+                                                                                "match": "all",
+                                                                                "conditions": [
+                                                                                  {
+                                                                                    "match": "all",
+                                                                                    "conditions": [
+                                                                                      {
+                                                                                        "match": "all",
+                                                                                        "conditions": [
+                                                                                          {
+                                                                                            "match": "all",
+                                                                                            "conditions": [
+                                                                                              {
+                                                                                                "match": "all",
+                                                                                                "conditions": [
+                                                                                                  {
+                                                                                                    "match": "all",
+                                                                                                    "conditions": [
+                                                                                                      {
+                                                                                                        "match": "all",
+                                                                                                        "conditions": [
+                                                                                                          {
+                                                                                                            "match": "all",
+                                                                                                            "conditions": [
+                                                                                                              {
+                                                                                                                "match": "all",
+                                                                                                                "conditions": [
+                                                                                                                  {
+                                                                                                                    "match": "all",
+                                                                                                                    "conditions": [
+                                                                                                                      {
+                                                                                                                        "match": "all",
+                                                                                                                        "conditions": [
+                                                                                                                          {
+                                                                                                                            "match": "all",
+                                                                                                                            "conditions": [
+                                                                                                                              {
+                                                                                                                                "match": "all",
+                                                                                                                                "conditions": [
+                                                                                                                                  {
+                                                                                                                                    "match": "all",
+                                                                                                                                    "conditions": [
+                                                                                                                                      {
+                                                                                                                                        "field": "points",
+                                                                                                                                        "operator": "isKnown"
+                                                                                                                                      }
+                                                                                                                                    ]
+                                                                                                                                  }
+                                                                                                                                ]
+                                                                                                                              }
+                                                                                                                            ]
+                                                                                                                          }
+                                                                                                                        ]
+                                                                                                                      }
+                                                                                                                    ]
+                                                                                                                  }
+                                                                                                                ]
+                                                                                                              }
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        ]
+                                                                                                      }
+                                                                                                    ]
+                                                                                                  }
+                                                                                                ]
+                                                                                              }
+                                                                                            ]
+                                                                                          }
+                                                                                        ]
+                                                                                      }
+                                                                                    ]
+                                                                                  }
+                                                                                ]
+                                                                              }
+                                                                            ]
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                ]
+                                                              }
+                                                            ]
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "true": ["t-105", "t-101", "t-108", "t-107", "t-103", "t-110", "t-104"],
+        "false": ["t-102"],
+        "unknown": []
+      }
+    },
+    {
+      "name": "a condition more than 32 groups deep is unknown",
+      "evaluate": {
+        "match": "all",
+        "conditions": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "match": "all",
+                "conditions": [
+                  {
+                    "match": "all",
+                    "conditions": [
+                      {
+                        "match": "all",
+                        "conditions": [
+                          {
+                            "match": "all",
+                            "conditions": [
+                              {
+                                "match": "all",
+                                "conditions": [
+                                  {
+                                    "match": "all",
+                                    "conditions": [
+                                      {
+                                        "match": "all",
+                                        "conditions": [
+                                          {
+                                            "match": "all",
+                                            "conditions": [
+                                              {
+                                                "match": "all",
+                                                "conditions": [
+                                                  {
+                                                    "match": "all",
+                                                    "conditions": [
+                                                      {
+                                                        "match": "all",
+                                                        "conditions": [
+                                                          {
+                                                            "match": "all",
+                                                            "conditions": [
+                                                              {
+                                                                "match": "all",
+                                                                "conditions": [
+                                                                  {
+                                                                    "match": "all",
+                                                                    "conditions": [
+                                                                      {
+                                                                        "match": "all",
+                                                                        "conditions": [
+                                                                          {
+                                                                            "match": "all",
+                                                                            "conditions": [
+                                                                              {
+                                                                                "match": "all",
+                                                                                "conditions": [
+                                                                                  {
+                                                                                    "match": "all",
+                                                                                    "conditions": [
+                                                                                      {
+                                                                                        "match": "all",
+                                                                                        "conditions": [
+                                                                                          {
+                                                                                            "match": "all",
+                                                                                            "conditions": [
+                                                                                              {
+                                                                                                "match": "all",
+                                                                                                "conditions": [
+                                                                                                  {
+                                                                                                    "match": "all",
+                                                                                                    "conditions": [
+                                                                                                      {
+                                                                                                        "match": "all",
+                                                                                                        "conditions": [
+                                                                                                          {
+                                                                                                            "match": "all",
+                                                                                                            "conditions": [
+                                                                                                              {
+                                                                                                                "match": "all",
+                                                                                                                "conditions": [
+                                                                                                                  {
+                                                                                                                    "match": "all",
+                                                                                                                    "conditions": [
+                                                                                                                      {
+                                                                                                                        "match": "all",
+                                                                                                                        "conditions": [
+                                                                                                                          {
+                                                                                                                            "match": "all",
+                                                                                                                            "conditions": [
+                                                                                                                              {
+                                                                                                                                "match": "all",
+                                                                                                                                "conditions": [
+                                                                                                                                  {
+                                                                                                                                    "match": "all",
+                                                                                                                                    "conditions": [
+                                                                                                                                      {
+                                                                                                                                        "match": "all",
+                                                                                                                                        "conditions": [
+                                                                                                                                          {
+                                                                                                                                            "field": "points",
+                                                                                                                                            "operator": "isKnown"
+                                                                                                                                          }
+                                                                                                                                        ]
+                                                                                                                                      }
+                                                                                                                                    ]
+                                                                                                                                  }
+                                                                                                                                ]
+                                                                                                                              }
+                                                                                                                            ]
+                                                                                                                          }
+                                                                                                                        ]
+                                                                                                                      }
+                                                                                                                    ]
+                                                                                                                  }
+                                                                                                                ]
+                                                                                                              }
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        ]
+                                                                                                      }
+                                                                                                    ]
+                                                                                                  }
+                                                                                                ]
+                                                                                              }
+                                                                                            ]
+                                                                                          }
+                                                                                        ]
+                                                                                      }
+                                                                                    ]
+                                                                                  }
+                                                                                ]
+                                                                              }
+                                                                            ]
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                ]
+                                                              }
+                                                            ]
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "true": [],
+        "false": [],
+        "unknown": ["t-105", "t-101", "t-108", "t-102", "t-107", "t-103", "t-110", "t-104"]
+      }
+    },
+    {
+      "name": "a world that names no hidden field hides nothing",
+      "resolve": {
+        "source": {
+          "kind": "provided",
+          "id": "sprint",
+          "family": "project",
+          "items": ["t-108", "t-103", "t-105"]
+        },
+        "limit": 20,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": ["t-108", "t-103", "t-105"],
+        "total": 3,
+        "state": "ready"
+      }
+    },
+    {
+      "name": "without a name field the name dedupe keeps every item",
+      "resolve": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 20,
+        "dedupeByName": true,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": {
+        "ids": ["t-105", "t-101", "t-108", "t-102", "t-107", "t-103", "t-110", "t-104"],
+        "total": 8,
+        "state": "ready"
+      }
+    }
+  ]
+}
