@@ -2,8 +2,8 @@
 // without resolving anything.
 import type { ClockMember, Dependencies, Hold } from "./analysis-types";
 import { lastHourCompared, nextHourChange } from "./clock";
-import type { Condition } from "./condition-types";
-import { evaluate } from "./conditions";
+import type { Condition, Truth } from "./condition-types";
+import { evaluate, readerAt } from "./conditions";
 import type { Definitions } from "./definition-types";
 import { expandCondition } from "./definitions";
 import {
@@ -17,6 +17,8 @@ import {
 } from "./reads";
 import type { Request } from "./request-types";
 import type { Clock, Schema, Snapshot } from "./snapshot-types";
+import { own } from "./own";
+import { anyIn, isFilter, type Leaf } from "./tree";
 
 type Members = Readonly<Record<string, unknown>>;
 
@@ -75,6 +77,26 @@ export function dependencies<Id extends number | string = number>(
   return listed(read.reads);
 }
 
+// Whether a filter condition is one the definitions read.
+const definedIn =
+  (definitions: Definitions) =>
+  (x: Leaf): boolean =>
+    isFilter(x) && own(definitions.filters, x.filter) !== undefined;
+
+// A condition that names no filter type the definitions read is the same at every hour, so it is
+// read once.
+function answerAt<Id extends number | string>(
+  c: Condition,
+  item: Id,
+  s: Snapshot<Id>,
+  definitions: Definitions,
+  clock: Clock,
+): (when: Clock) => Truth {
+  if (anyIn(c, definedIn(definitions)))
+    return (when) => evaluate(expandCondition(c, definitions, when), item, s, when);
+  return readerAt(expandCondition(c, definitions, clock), item, s);
+}
+
 /**
  * How long a condition's answer for an item holds, compared at the start of each local hour up to
  * eight days ahead with the offset kept. Given definitions, the condition is read through them at
@@ -90,9 +112,7 @@ export function holdsUntil<Id extends number | string = number>(
   const read = reading({ clock }, recordOr(s), definitions);
   readCondition(c, read);
   if (!read.reads.now) return ALWAYS;
-  const at = nextHourChange(clock, (when) =>
-    evaluate(expandCondition(c, definitions, when), item, s, when),
-  );
+  const at = nextHourChange(clock, answerAt(c, item, s, definitions, clock));
   if (at !== undefined) return { kind: "changes", at };
   return read.reads.drifts ? { kind: "horizon", at: lastHourCompared(clock) } : ALWAYS;
 }

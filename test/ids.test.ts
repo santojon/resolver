@@ -212,6 +212,12 @@ describe("the random order of text ids", () => {
     expect(shuffled(["a,b", "c"], 0, "")).toEqual(["c", "a,b"]);
     expect(shuffled(["a", "b", "c"], 0, "")).toEqual(["c", "b", "a"]);
   });
+
+  it("writes the numbers of a list of both kinds apart from their texts", () => {
+    const both = ["b", 2, "a", 10, 1] as unknown as string[];
+    expect(shuffled(both)).toEqual([1, "b", 2, 10, "a"]);
+    expect(shuffled(["b", "2", "a", "10", "1"])).toEqual(["b", "1", "a", "10", "2"]);
+  });
 });
 
 describe("the revision of text ids", () => {

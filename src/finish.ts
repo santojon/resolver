@@ -44,7 +44,7 @@ export function sizeIn(ctx: Context, limit: number, slack = 0): number {
 export const keptCount = (done: Resolved): number => done.ids.length + (done.past?.length ?? 0);
 
 export function finish(ids: readonly AnyId[], size: number, ctx: Context): Resolved {
-  let out = ids.filter((id) => !ctx.hidden.has(id));
+  let out = ctx.hidden.size > 0 ? ids.filter((id) => !ctx.hidden.has(id)) : [...ids];
   if (ctx.request.dedupeByName && out.length > 1)
     out = dedupeByTitle(out, ctx.snapshot, ctx.request.unnamedPrefix);
   return out.length > size ? { ids: out.slice(0, size), past: out.slice(size) } : { ids: out };

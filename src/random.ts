@@ -29,13 +29,17 @@ export const ascending = (a: AnyId, b: AnyId): number => (a < b ? -1 : a > b ? 1
 // A text enters as its JSON text, so the ids `a,b` and the ids `a` and `b` never hash alike.
 const written = (id: AnyId): string => (typeof id === "string" ? JSON.stringify(id) : String(id));
 
+const isNumber = (id: AnyId): id is number => typeof id === "number";
+const byValue = (a: AnyId, b: AnyId): number => (a as number) - (b as number);
+
 export function seededShuffle<Id extends AnyId>(
   ids: readonly Id[],
   seed: number,
   viewId: string,
 ): Id[] {
-  const out = [...ids].sort(ascending);
-  const line = out.map(written).join(",");
+  const numeric = ids.every(isNumber);
+  const out = [...ids].sort(numeric ? byValue : ascending);
+  const line = numeric ? out.join(",") : out.map(written).join(",");
   const next = generator(hash(`${viewId}\u0000${line}`, hash(String(seed))));
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(next() * (i + 1));

@@ -3,7 +3,7 @@
 // absent.
 import { evaluateClock } from "./clock";
 import type { Condition, ConditionGroup, Truth } from "./condition-types";
-import { evaluateField } from "./fields";
+import { fieldAt, fieldReader } from "./fields";
 import type { Clock, Snapshot } from "./snapshot-types";
 import { isClock, isFilter, type Leaf, type Walk, walk } from "./tree";
 
@@ -64,6 +64,56 @@ function groupTruth(group: ConditionGroup, truths: Truth[]): Truth {
 
 const unknown = (): Truth => undefined;
 
+type Reader<Id> = (item: Id) => Truth;
+
+// A clock condition gives every item the same answer.
+function leafReader<Id extends number | string>(
+  x: Leaf,
+  s: Snapshot<Id>,
+  clock: Clock,
+): Reader<Id> {
+  if (isFilter(x)) return unknown;
+  if (!isClock(x)) return fieldReader(x, s, clock);
+  const truth = evaluateClock(x, clock);
+  return () => truth;
+}
+
+const groupReader =
+  <A>(group: ConditionGroup, members: ((a: A) => Truth)[]) =>
+  (a: A): Truth =>
+    groupTruth(
+      group,
+      members.map((member) => member(a)),
+    );
+
+/** A condition read once for a snapshot and a clock: true, false or unknown for an item. */
+export function readerOf<Id extends number | string = number>(
+  c: Condition,
+  s: Snapshot<Id>,
+  clock: Clock,
+  depth = 0,
+): Reader<Id> {
+  const leaf = (x: Leaf) => leafReader(x, s, clock);
+  return walk<Reader<Id>>(c, { leaf, group: groupReader, cut: () => unknown }, depth);
+}
+
+type ClockReader = (clock: Clock) => Truth;
+
+function leafAt<Id extends number | string>(x: Leaf, item: Id, s: Snapshot<Id>): ClockReader {
+  if (isFilter(x)) return unknown;
+  return isClock(x) ? (clock) => evaluateClock(x, clock) : fieldAt(x, item, s);
+}
+
+/** A condition read once for an item: true, false or unknown at a clock. */
+export function readerAt<Id extends number | string = number>(
+  c: Condition,
+  item: Id,
+  s: Snapshot<Id>,
+): ClockReader {
+  const leaf = (x: Leaf) => leafAt(x, item, s);
+  return walk<ClockReader>(c, { leaf, group: groupReader, cut: () => unknown });
+}
+
 /** True, false or unknown for one item. */
 export function evaluate<Id extends number | string = number>(
   c: Condition,
@@ -72,11 +122,7 @@ export function evaluate<Id extends number | string = number>(
   clock: Clock,
   depth = 0,
 ): Truth {
-  const leaf = (x: Leaf): Truth => {
-    if (isFilter(x)) return undefined;
-    return isClock(x) ? evaluateClock(x, clock) : evaluateField(x, item, s, clock);
-  };
-  return walk(c, { leaf, group: groupTruth, cut: unknown }, depth);
+  return readerOf(c, s, clock, depth)(item);
 }
 
 /** The items a condition passes; an unknown at the top leaves the item out. */
@@ -86,7 +132,10 @@ export function passing<Id extends number | string = number>(
   s: Snapshot<Id>,
   clock: Clock,
 ): Id[] {
-  return c ? items.filter((item) => evaluate(c, item, s, clock) === true) : [...items];
+  if (!c) return [...items];
+  if (items.length === 0) return [];
+  const read = readerOf(c, s, clock);
+  return items.filter((item) => read(item) === true);
 }
 
 const TYPES: Walk<string[]> = {

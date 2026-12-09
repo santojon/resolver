@@ -128,6 +128,15 @@ function noteCuts(
   if (capped(own, got, given)) ctx.cut.add("ownLimit");
 }
 
+// The items placed by hand that the child gave, over its own order.
+function placedIn(ids: AnyId[], placed: readonly AnyId[]): AnyId[] {
+  const given = new Set(ids);
+  return placeManually(
+    ids,
+    placed.filter((id) => given.has(id)),
+  );
+}
+
 function resolveChild(
   source: CompositeSource<AnyId>,
   child: CompositeChild<AnyId>,
@@ -141,13 +150,7 @@ function resolveChild(
   const order = childSort(child, sort, ctx.request.nameSort);
   const read = childRead(child, cap, ctx);
   const got = resolveSource(childSource(child, order), read, order, depth + 1, ctx);
-  const given = new Set(got.ids);
-  const ordered = placed
-    ? placeManually(
-        got.ids,
-        placed.filter((id) => given.has(id)),
-      )
-    : got.ids;
+  const ordered = placed ? placedIn(got.ids, placed) : got.ids;
   // The composite's child filter holds on every child, together with the child's own.
   const filtered = source.childFilter
     ? passing(source.childFilter, ordered, ctx.snapshot, ctx.request.clock)

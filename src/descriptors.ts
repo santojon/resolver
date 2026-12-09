@@ -294,8 +294,10 @@ export const BUILT_INS = [
       { have: ["1994"], want: 1994, gives: true },
       { have: ["Fantasy"], want: "Horror", gives: false },
     ],
-    test: (have: readonly string[], want: string | number, { fold }: OperatorContext) =>
-      holds(have, fold)(want),
+    test: (have: readonly string[], want: string | number, { fold }: OperatorContext) => {
+      const asked = fold(String(want));
+      return have.some((member) => fold(member) === asked);
+    },
   }),
   described({
     name: "hasAnyOf",

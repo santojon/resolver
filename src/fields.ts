@@ -1,9 +1,9 @@
 // Field conditions: the operator's descriptor tests a known value, and anything else is unknown
 // unless the condition says what a value not known reads as.
-import { cellOf, plainText } from "./cells";
+import { plainText } from "./cells";
 import type { FieldCondition, Truth } from "./condition-types";
 import { type BuiltIn, BUILT_INS } from "./descriptors";
-import { BUILT_IN, descriptorOf, inUse, within } from "./operator-table";
+import { BUILT_IN, clockOf, descriptorOf, inUse, within } from "./operator-table";
 import type { OperatorContext, OperatorDescriptor } from "./operator-types";
 import { fits, fitsType } from "./operands";
 import { own } from "./own";
@@ -76,50 +76,99 @@ function guarded(test: Test, have: unknown, want: unknown, context: OperatorCont
   }
 }
 
-function answer(d: OperatorDescriptor, have: unknown, want: unknown, context: OperatorContext) {
-  const test = d.test as Test;
-  if (!TOTAL.has(d)) return guarded(test, have, want, context);
-  return test(have, want, context) as Truth;
+// A built-in test is called as it is; any other runs guarded.
+const testOf = (d: OperatorDescriptor): Test =>
+  TOTAL.has(d)
+    ? (d.test as Test)
+    : (have, want, context) => guarded(d.test as Test, have, want, context);
+
+// The answer of the first call, kept for the rest whatever they pass.
+function kept<A extends unknown[], T>(read: (...args: A) => T): (...args: A) => T {
+  let made = false;
+  let value: T;
+  return (...args) => {
+    if (!made) value = read(...args);
+    made = true;
+    return value;
+  };
 }
 
-function tested(
+type Known = (value: unknown) => Truth;
+
+// The test of a value that is known, with what holds for every item worked out on the first. A
+// registered test gets a context of its own on each call.
+function knownTest(
+  condition: FieldCondition,
   d: OperatorDescriptor,
-  condition: FieldCondition,
   type: FieldType,
-  have: unknown,
   clock: Clock,
-): Truth {
-  if (!operandFits(d, condition.value) || !fitsType(type, have)) return undefined;
-  return answer(d, have, condition.value, contextOf(condition, type, d, clock));
+): Known {
+  const fitting = kept(() => operandFits(d, condition.value));
+  const make = () => contextOf(condition, type, d, clock);
+  const context = TOTAL.has(d) ? kept(make) : make;
+  const test = testOf(d);
+  return (have) =>
+    fitting() && fitsType(type, have)
+      ? (test(have, condition.value, context()) as Truth)
+      : undefined;
 }
 
-// What a condition says over a cell that is not known: what it reads as, else unknown.
-function whenUnknown(
-  condition: FieldCondition,
-  d: OperatorDescriptor | undefined,
-  type: FieldType | undefined,
-  clock: Clock,
-): Truth {
-  if (condition.ifUnknown !== undefined) return condition.ifUnknown;
-  if (condition.unknownAs === undefined || !d) return undefined;
-  return tested(d, condition, type as FieldType, condition.unknownAs, clock);
+// What a condition says over a cell that is not known: what it reads as, else unknown. A built-in
+// test of the stand-in gives the same answer for every item.
+function unknownTest(condition: FieldCondition, known: Known, d: OperatorDescriptor): () => Truth {
+  const { ifUnknown, unknownAs } = condition;
+  if (ifUnknown !== undefined || unknownAs === undefined) return () => ifUnknown;
+  const read = () => known(unknownAs);
+  return TOTAL.has(d) ? kept(read) : read;
 }
 
 // The operators that read the state are found on a field of any type, declared or not.
 const operatorOf = (condition: FieldCondition, type: FieldType | undefined) =>
   descriptorOf(type, condition.operator) ?? inUse().state.get(condition.operator);
 
-function truthOf(
-  condition: FieldCondition,
-  cell: Cell | undefined,
-  type: FieldType | undefined,
-  clock: Clock,
-): Truth {
-  const known = cell?.state === "known" || cell?.state === "stale";
+const isKnown = (cell: Cell | undefined): cell is Cell =>
+  cell?.state === "known" || cell?.state === "stale";
+
+type CellTest = (cell: Cell | undefined) => Truth;
+
+function cellTest(condition: FieldCondition, type: FieldType | undefined, clock: Clock): CellTest {
   const d = operatorOf(condition, type);
-  if (d?.reads === "state") return (d.test as (known: boolean) => boolean)(known);
-  if (!known) return whenUnknown(condition, d, type, clock);
-  return d ? tested(d, condition, type as FieldType, cell?.value, clock) : undefined;
+  if (d?.reads === "state") {
+    const test = d.test as (known: boolean) => boolean;
+    return (cell) => test(isKnown(cell));
+  }
+  if (!d) return (cell) => (isKnown(cell) ? undefined : condition.ifUnknown);
+  const known = knownTest(condition, d, type as FieldType, clock);
+  const unknown = unknownTest(condition, known, d);
+  return (cell) => (isKnown(cell) ? known(cell.value) : unknown());
+}
+
+/** A field condition read once for a snapshot and a clock: true, false or unknown for an item. */
+export function fieldReader<Id extends number | string = number>(
+  condition: FieldCondition,
+  snapshot: Snapshot<Id>,
+  clock: Clock,
+): (item: Id) => Truth {
+  const cells = snapshot.cells.get(condition.field);
+  const test = cellTest(condition, own(snapshot.fields, condition.field), clock);
+  const negate = Boolean(condition.negate);
+  return (item) => {
+    const truth = test(cells?.get(item));
+    return truth === undefined || !negate ? truth : !truth;
+  };
+}
+
+/** A field condition read once for an item: true, false or unknown at a clock. A built-in operator
+ *  that reads no clock gives the same answer at every clock. */
+export function fieldAt<Id extends number | string = number>(
+  condition: FieldCondition,
+  item: Id,
+  snapshot: Snapshot<Id>,
+): (clock: Clock) => Truth {
+  const at = (clock: Clock) => evaluateField(condition, item, snapshot, clock);
+  const d = operatorOf(condition, own(snapshot.fields, condition.field));
+  const steady = d !== undefined && TOTAL.has(d) && clockOf(d).length === 0;
+  return steady ? kept(at) : at;
 }
 
 /** True, false or unknown; negation keeps unknown unknown. */
@@ -129,7 +178,5 @@ export function evaluateField<Id extends number | string = number>(
   snapshot: Snapshot<Id>,
   clock: Clock,
 ): Truth {
-  const cell = cellOf(snapshot, item, condition.field);
-  const truth = truthOf(condition, cell, own(snapshot.fields, condition.field), clock);
-  return truth === undefined || !condition.negate ? truth : !truth;
+  return fieldReader(condition, snapshot, clock)(item);
 }
