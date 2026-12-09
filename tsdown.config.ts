@@ -10,4 +10,7 @@ export default defineConfig({
   clean: true,
   // `.js` / `.cjs` and `.d.ts` / `.d.cts`, as the exports map expects.
   fixedExtension: false,
+  // A bundle that inlines the package keeps its MIT notice.
+  banner: { js: "/*! @santojon/resolver | MIT */" },
+  outputOptions: { comments: { legal: true, annotation: true, jsdoc: false } },
 });
