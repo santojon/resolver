@@ -7,9 +7,11 @@ import { dedupeAdded } from "./dedupe";
 import { evaluateField } from "./fields";
 import { type Context, finish, keptCount, type Resolved, sizeIn } from "./finish";
 import { dedupeByKey } from "./key-dedupe";
+import { noteDedupe, noteGiven, noteStep } from "./notes";
 import { type Choices, choicesOf, failureOf } from "./policies";
 import type { AnyId, Clock, FieldId, Snapshot } from "./snapshot-types";
 import { primaryKey, sortIds } from "./sorting";
+import type { KeyDedupe } from "./policy-types";
 import type { FilterSource, ProvidedSource, Sort } from "./source-types";
 import { anyIn } from "./tree";
 
@@ -70,15 +72,38 @@ function settled(source: ProvidedSource<AnyId>, sort: Sort | undefined, ctx: Con
   };
 }
 
-function shown(ids: AnyId[], hidden: Choices["hidden"], s: Snapshot<AnyId>): AnyId[] {
+function shown(ids: AnyId[], hidden: Choices["hidden"], ctx: Context): AnyId[] {
   if (hidden === "keep") return ids;
-  return ids.filter((id) => !roleFlag(s, id, s.roles?.hidden));
+  const s = ctx.snapshot;
+  const out = ids.filter((id) => !roleFlag(s, id, s.roles?.hidden));
+  noteStep(ctx.notes, "hidden", ids, out);
+  return out;
+}
+
+/** The items a condition passes, noted as the step that read it. */
+export function passingIn(
+  c: Condition | undefined,
+  ids: readonly AnyId[],
+  step: "childFilter" | "condition" | "joinedFilter",
+  ctx: Context,
+): AnyId[] {
+  if (!c) return ids as AnyId[];
+  const out = passing(c, ids, ctx.snapshot, ctx.request.clock);
+  noteStep(ctx.notes, step, ids, out, (n) => ({ tree: n.tree(c, step === "joinedFilter") }));
+  return out;
+}
+
+function dedupeOf(dedupe: Choices["dedupe"], ctx: Context): (ids: AnyId[]) => AnyId[] {
+  if (dedupe === "added") return (ids) => dedupeAdded(ids, ctx.snapshot);
+  return (ids) => dedupeByKey(ids, dedupe as KeyDedupe, ctx.snapshot, ctx.request.clock);
 }
 
 function deduped(ids: AnyId[], dedupe: Choices["dedupe"], ctx: Context): AnyId[] {
   if (dedupe === "none") return ids;
-  if (dedupe === "added") return dedupeAdded(ids, ctx.snapshot);
-  return dedupeByKey(ids, dedupe, ctx.snapshot, ctx.request.clock);
+  const once = dedupeOf(dedupe, ctx);
+  const out = once(ids);
+  noteDedupe(ctx.notes, "dedupe", ids, out, once);
+  return out;
 }
 
 const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
@@ -91,15 +116,32 @@ function totalOf(choice: Choices["total"], counted: number, given: unknown): Tot
   return choice === "given" && isCount(given) ? { total: given, totalKind: "estimated" } : {};
 }
 
+function membersOf(given: AnyId[], choices: Settled, ctx: Context): AnyId[] {
+  if (choices.membership !== "library") return given;
+  const library = new Set(ctx.snapshot.items);
+  const out = given.filter((id) => library.has(id));
+  noteStep(ctx.notes, "membership", given, out);
+  return out;
+}
+
 // The provider's items each once, kept by the membership, the hidden choice and the conditions.
 function kept(source: ProvidedSource<AnyId>, choices: Settled, ctx: Context): AnyId[] {
-  const { snapshot: s, request } = ctx;
   const given = [...new Set(source.items)];
-  const library = new Set(s.items);
-  const members = choices.membership === "library" ? given.filter((id) => library.has(id)) : given;
-  const filtered = passing(source.childFilter, shown(members, choices.hidden, s), s, request.clock);
+  noteGiven(ctx.notes, given);
+  const members = membersOf(given, choices, ctx);
+  const filtered = passingIn(
+    source.childFilter,
+    shown(members, choices.hidden, ctx),
+    "childFilter",
+    ctx,
+  );
   const own = choices.condition === "skip" ? undefined : source.condition;
-  return passing(own, filtered, s, request.clock);
+  return passingIn(own, filtered, "condition", ctx);
+}
+
+function gaveNone(ctx: Context, state: Resolved["state"]): Resolved {
+  noteGiven(ctx.notes, []);
+  return { ids: [], state };
 }
 
 export function provided(
@@ -109,9 +151,9 @@ export function provided(
   ctx: Context,
 ): Resolved {
   const state = failureOf(source.state);
-  if (!source.items) return { ids: [], state: state ?? "absent" };
+  if (!source.items) return gaveNone(ctx, state ?? "absent");
   const choices = settled(source, sort, ctx);
-  if (state && choices.failure === "noItems") return { ids: [], state };
+  if (state && choices.failure === "noItems") return gaveNone(ctx, state);
   const matched = kept(source, choices, ctx);
   const ordered = choices.order === "given" ? matched : sortIds(matched, sort, ctx.sorting);
   const ids = deduped(ordered, choices.dedupe, ctx);
@@ -132,7 +174,12 @@ export function filtered(
   const own = source.sort
     ? { ...source.sort, reverse: source.sort.reverse ?? sort?.reverse }
     : (sort ?? request.nameSort);
-  const matched = shown(passing(source.condition, s.items, s, request.clock), choices.hidden, s);
+  noteGiven(ctx.notes, s.items);
+  const matched = shown(
+    passingIn(source.condition, s.items, "condition", ctx),
+    choices.hidden,
+    ctx,
+  );
   const ids = deduped(sortIds(matched, own, ctx.sorting), choices.dedupe, ctx);
   const done = finish(ids, sizeIn(ctx, limit), ctx);
   return { ...done, ...totalOf(choices.total, keptCount(done), undefined) };

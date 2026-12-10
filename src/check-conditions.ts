@@ -14,11 +14,13 @@ type Check = (c: Members, path: Path, ctx: Checking, depth: number, open: object
 
 const MATCHES = ["all", "any", "weighted", "count"];
 
-// The kinds in the order the engine tells them apart, each by the member that marks it.
+// The kinds in the order the engine tells them apart, each by a member that marks it.
 const KINDS = [
   ["filter", "filter"],
   ["clock", "clock"],
   ["group", "match"],
+  ["requirements", "required"],
+  ["requirements", "excluded"],
   ["field", "field"],
 ] as const;
 
@@ -66,20 +68,42 @@ function checkJoin(c: Members, path: Path, ctx: Checking): void {
   own(JOINS, c.match as string)?.(c, path, ctx);
 }
 
+// The members of a group or a requirements condition, each at its path, one group deeper.
+function checkMembers(
+  c: Members,
+  members: [unknown, Path][],
+  path: Path,
+  ctx: Checking,
+  at: { depth: number; open: object[] },
+): void {
+  if (at.depth >= MAX_DEPTH && members.length > 0) {
+    note(ctx, "condition.depth", path, { expected: MAX_DEPTH });
+    return;
+  }
+  at.open.push(c);
+  for (const [x, where] of members) checkCondition(x, where, ctx, at.depth + 1, at.open);
+  at.open.pop();
+}
+
+const listed = (c: Members, key: string, path: Path): [unknown, Path][] =>
+  Array.isArray(c[key]) ? (c[key] as unknown[]).map((x, i) => [x, [...path, key, i]]) : [];
+
 const checkGroup: Check = (c, path, ctx, depth, open) => {
   if (open.includes(c)) return note(ctx, "condition.cycle", path);
   if (!memberIs(ctx, c, "conditions", path, "list", true)) return;
   flagsOf(ctx, c, ["negate"], path);
   checkJoin(c, path, ctx);
-  const members = c.conditions as unknown[];
-  if (depth >= MAX_DEPTH && members.length > 0) {
-    return note(ctx, "condition.depth", path, { expected: MAX_DEPTH });
-  }
-  open.push(c);
-  members.forEach((x, i) => {
-    checkCondition(x, [...path, "conditions", i], ctx, depth + 1, open);
-  });
-  open.pop();
+  checkMembers(c, listed(c, "conditions", path), path, ctx, { depth, open });
+};
+
+const checkRequirements: Check = (c, path, ctx, depth, open) => {
+  if (open.includes(c)) return note(ctx, "condition.cycle", path);
+  memberIs(ctx, c, "required", path, "list");
+  memberIs(ctx, c, "excluded", path, "list");
+  flagsOf(ctx, c, ["negate"], path);
+  const members = [...listed(c, "required", path), ...listed(c, "excluded", path)];
+  if (members.length === 0) note(ctx, "requirements.empty", path);
+  checkMembers(c, members, path, ctx, { depth, open });
 };
 
 function unread(c: Members, ctx: Checking): DiagnosticCode | undefined {
@@ -122,6 +146,7 @@ const CHECKS: Readonly<Record<(typeof KINDS)[number][0], Check>> = {
   filter: checkFilter,
   clock: (c, path, ctx) => checkClock(c, path, ctx),
   group: checkGroup,
+  requirements: checkRequirements,
   field: (c, path, ctx) => checkField(c, path, ctx),
 };
 
@@ -138,7 +163,7 @@ export function checkCondition(
     note(ctx, "shape", path, { expected: "record", found: kindOf(c) });
     return;
   }
-  const kinds = KINDS.filter(([, marker]) => marker in c).map(([kind]) => kind);
+  const kinds = [...new Set(KINDS.filter(([, marker]) => marker in c).map(([kind]) => kind))];
   const [kind = "field"] = kinds;
   if (kinds.length > 1) note(ctx, "condition.kinds", path, { expected: kind, found: kinds });
   CHECKS[kind](c, path, ctx, depth, open);

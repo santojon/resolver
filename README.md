@@ -1,5 +1,18 @@
 # @santojon/resolver
 
+<div align="center">
+
+<p>
+  <img src="assets/logo.svg" alt="@santojon/resolver" width="352">
+</p>
+
+[![CI](https://github.com/santojon/resolver/actions/workflows/ci.yml/badge.svg)](https://github.com/santojon/resolver/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/@santojon/resolver?logo=npm&color=cb3837)](https://www.npmjs.com/package/@santojon/resolver)
+[![Types](https://img.shields.io/npm/types/@santojon/resolver?logo=typescript&logoColor=white)](src/index.ts)
+[![License](https://img.shields.io/npm/l/@santojon/resolver?color=blue)](LICENSE)
+
+</div>
+
 Picks and orders the items of a collection by rules. It reads a snapshot of the items' fields that
 the caller gathered beforehand, never storage or the network, so the same request over the same
 snapshot always gives the same answer.
@@ -16,13 +29,16 @@ dependency.
 
 - **Conditions:** field conditions with three-valued logic (a value that is not known neither
   passes nor fails), clock conditions on the local hour, weekday, month and day, and groups of
-  them: all, any, weighted, or by how many pass, from `atLeast` to `atMost`. A filter condition is
-  read through the definition of its type that the caller passes: data over fields and the clock,
-  with the stored options as values.
+  them: all, any, weighted, or by how many pass, from `atLeast` to `atMost`. A requirements
+  condition names two roles: what an item needs to pass (`required`) and what takes it out
+  (`excluded`). A filter condition is read through the definition of its type that the caller
+  passes: data over fields and the clock, with the stored options as values.
 - **Sorting:** fields, keys a definition gives as parts, orders a provider worked out, chains, a
   manual order over a base sort, the source's own order and a random order fixed by a seed. Text
   orders by the runtime's default collation, or by the `collation` a request states: a locale
-  and the collator's options.
+  and the collator's options. A key can also name one of the request's `rankings`, weighted
+  preferences that order items by score, best first; `scoreOf` gives an item's score, from -1000
+  to 1000, as a floor and a ceiling that an unknown preference sets apart.
 - **Sources:** a provider's answer, the library filtered by a condition, and composites
   (interleaved, in source order or intersected, each child with its own pick), at most four
   levels deep. How a provider's answer is read is a policy of a few choices (membership, hidden
@@ -46,6 +62,9 @@ dependency.
   and clock members a request reads, so a caller knows which views a change of data touches.
   `holdsUntil` tells how long a condition's answer for an item holds as time passes, and
   `nextChange` gives the hour at which it changes.
+- **Explanation:** `explain` tells whether a request includes one item, and what each step did
+  with it on the way. `explainCondition` gives a condition's truth tree for an item: each member's
+  answer, the value it saw and the one it expected, and why it is unknown where it is.
 - **Snapshots:** `snapshotFrom` builds a snapshot from plain records, one property for each field,
   and reports what it could not read. `encodeSnapshot` and `decodeSnapshot` turn a snapshot into a
   versioned JSON form and back, for a snapshot kept on disk or sent between processes.

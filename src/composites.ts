@@ -1,12 +1,12 @@
 // Composite sources: each child read with its own pick, the children joined, and the joined list
 // filtered and ordered.
-import { passing } from "./conditions";
 import { type Context, finish, keptCount, type Resolved, readSize, sizeIn } from "./finish";
+import { inChild, noteMet } from "./notes";
 import type { ChildProvenance, ResultState } from "./request-types";
 import type { AnyId } from "./snapshot-types";
 import { placeManually, primaryKey, sortIds } from "./sorting";
 import type { CompositeChild, CompositeSource, Sort, Source } from "./source-types";
-import { filtered, provided } from "./sources";
+import { filtered, passingIn, provided } from "./sources";
 
 /** How many composites deep a source resolves; one level deeper gives no item and `error`. */
 export const MAX_COMPOSITE_DEPTH = 4;
@@ -137,6 +137,38 @@ function placedIn(ids: AnyId[], placed: readonly AnyId[]): AnyId[] {
   );
 }
 
+// An item at a place past an own limit, or past one cut to the cap, which a bounded resolution
+// reports as a cut.
+function notePlace(child: CompositeChild<AnyId>, place: number, own: number, ctx: Context) {
+  if (place >= own && place < (ownLimit(child) ?? own)) {
+    noteMet(ctx.notes, "cut", false, () => ({ stage: "ownLimit" }));
+    return;
+  }
+  noteMet(ctx.notes, "ownLimit", place < own, () => ({ place, limit: own }));
+}
+
+function noteOwnLimit(child: CompositeChild<AnyId>, ids: AnyId[], own: number, ctx: Context) {
+  const place = ctx.notes ? ids.indexOf(ctx.notes.item) : -1;
+  if (place >= 0) notePlace(child, place, own, ctx);
+}
+
+// An item past the child's read: a cut, unless the own limit alone explains it.
+function notePast(
+  source: CompositeSource<AnyId>,
+  child: CompositeChild<AnyId>,
+  got: Resolved,
+  ctx: Context,
+): void {
+  const at = ctx.notes ? (got.past?.indexOf(ctx.notes.item) ?? -1) : -1;
+  if (at < 0) return;
+  const own = ownLimit(child, true);
+  if (own === undefined || readShort(source, got, own, placedOf(child))) {
+    noteMet(ctx.notes, "cut", false, () => ({ stage: "children" }));
+    return;
+  }
+  notePlace(child, got.ids.length + at, own, ctx);
+}
+
 function resolveChild(
   source: CompositeSource<AnyId>,
   child: CompositeChild<AnyId>,
@@ -152,10 +184,10 @@ function resolveChild(
   const got = resolveSource(childSource(child, order), read, order, depth + 1, ctx);
   const ordered = placed ? placedIn(got.ids, placed) : got.ids;
   // The composite's child filter holds on every child, together with the child's own.
-  const filtered = source.childFilter
-    ? passing(source.childFilter, ordered, ctx.snapshot, ctx.request.clock)
-    : ordered;
+  const filtered = passingIn(source.childFilter, ordered, "childFilter", ctx);
   noteCuts(source, child, got, filtered.length, ctx);
+  notePast(source, child, got, ctx);
+  if (own) noteOwnLimit(child, filtered, own, ctx);
   const ids = own ? filtered.slice(0, own) : filtered;
   return { ...got, ids, cut: own !== undefined && got.ids.length > own };
 }
@@ -185,17 +217,21 @@ function keepsOrder(source: CompositeSource<AnyId>, sort: Sort | undefined): boo
   );
 }
 
+function noteJoin(groups: AnyId[][], merged: AnyId[], ctx: Context): void {
+  const item = ctx.notes?.item;
+  const from = groups.flatMap((group, i) => (group.includes(item as AnyId) ? [i] : []));
+  if (from.length > 0) noteMet(ctx.notes, "join", merged.includes(item as AnyId), () => ({ from }));
+}
+
 function joinChildren(
   source: CompositeSource<AnyId>,
   groups: AnyId[][],
   sort: Sort | undefined,
   ctx: Context,
 ): AnyId[] {
-  const { snapshot, request } = ctx;
   const merged = combined(source, groups, sort);
-  const joined = source.joinedFilter
-    ? passing(source.joinedFilter, merged, snapshot, request.clock)
-    : merged;
+  if (ctx.notes) noteJoin(groups, merged, ctx);
+  const joined = passingIn(source.joinedFilter, merged, "joinedFilter", ctx);
   return !keepsOrder(source, sort) && joined.length > 1
     ? sortIds(joined, sort, ctx.sorting)
     : joined;
@@ -242,8 +278,8 @@ function composite(
   if (source.children.length === 0) return emptied("empty");
   ctx.path.add(source);
   const cap = childCap(source, readSize(limit, ctx.hidden.size));
-  const results = source.children.map((child) =>
-    resolveChild(source, child, cap, sort, depth, ctx),
+  const results = source.children.map((child, i) =>
+    inChild(ctx.notes, i, () => resolveChild(source, child, cap, sort, depth, ctx)),
   );
   ctx.path.delete(source);
   const groups = results.map((r) => r.ids);

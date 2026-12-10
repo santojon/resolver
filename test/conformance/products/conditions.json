@@ -230,6 +230,31 @@
         "total": 1,
         "state": "ready"
       }
+    },
+    {
+      "name": "negated requirements turn the answer and keep unknown",
+      "evaluate": {
+        "required": [
+          {
+            "field": "stock",
+            "operator": "greaterThan",
+            "value": 0
+          }
+        ],
+        "excluded": [
+          {
+            "field": "tier",
+            "operator": "isAnyOf",
+            "value": ["basic"]
+          }
+        ],
+        "negate": true
+      },
+      "expect": {
+        "true": [31, 22, 32, 24, 27, 35],
+        "false": [21, 33, 26, 34, 28, 29],
+        "unknown": [36, 37, 38, 39]
+      }
     }
   ]
 }

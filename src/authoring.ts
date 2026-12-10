@@ -2,6 +2,7 @@
 // hand, with no member the caller did not state. They check nothing and change nothing given.
 import type { Authoring, ReversedKey, WeightedMember } from "./authoring-types";
 import type { Condition, ConditionGroup } from "./condition-types";
+import type { Preference } from "./ranking-types";
 import type { Request } from "./request-types";
 import type { AnyId, Schema } from "./snapshot-types";
 import type { CompositeChild, CompositeSource, Source } from "./source-types";
@@ -89,6 +90,7 @@ const SETTERS = [
   "nameSort",
   "collation",
   "bounded",
+  "rankings",
 ] as const satisfies readonly (keyof Request<AnyId>)[];
 
 // A builder holds the members set so far and nothing else; a setter gives a new one.
@@ -117,6 +119,9 @@ const AUTHORING = Object.freeze({
   majority: (...conditions: Condition[]) =>
     count({ atLeast: Math.floor(conditions.length / 2) + 1 }, ...conditions),
   not,
+  requirements: (roles: object) => stated(roles),
+  prefer: (condition: Condition, weight?: number) => ({ condition, ...stated({ weight }) }),
+  ranking: (...preferred: Preference[]) => ({ preferred }),
   sort,
   reversed: (key: string): ReversedKey => ({ reversed: key }),
   library: (condition?: Condition, options?: object) => ({
@@ -140,6 +145,19 @@ const AUTHORING = Object.freeze({
 /**
  * Functions that build conditions, sorts, sources and requests, typed by the schema's fields when
  * the compiler knows them. The schema is not read at run time.
+ *
+ * @example
+ * ```ts
+ * const q = authoring({ fields: { title: { kind: "string" }, pages: { kind: "number" } } } as const);
+ * const request = q.request({
+ *   source: q.library(q.field("pages", "lessThan", 500)),
+ *   sort: q.sort("title"),
+ *   limit: 20,
+ *   viewId: "short-reads",
+ *   seed: 1,
+ *   clock: { now: Date.now(), offsetMinutes: 0 },
+ * });
+ * ```
  */
 export function authoring<const S extends Schema = Schema>(schema?: S): Authoring<S>;
 export function authoring(): Authoring {

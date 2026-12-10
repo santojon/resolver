@@ -41,6 +41,8 @@ function reading(r: Members, schema: Members, definitions: unknown): Reading {
     roles: recordOr(schema.roles),
     definitions: recordOr(definitions) as Definitions,
     families: recordOr(r.families),
+    orders: recordOr(r.orders),
+    rankings: recordOr(r.rankings),
     clock: clockOf(r),
   };
 }

@@ -1,10 +1,3 @@
-interface Collation {
-    readonly locale: string;
-    readonly sensitivity?: "base" | "accent" | "case" | "variant";
-    readonly numeric?: boolean;
-    readonly caseFirst?: "upper" | "lower" | "false";
-    readonly ignorePunctuation?: boolean;
-}
 type ItemId = number;
 type FieldId = string;
 type CellState = "known" | "stale" | "unknown" | "loading" | "error" | "offline" | "absent";
@@ -136,7 +129,19 @@ interface ClockCondition {
     readonly value?: unknown;
     readonly negate?: boolean;
 }
-type Condition = FilterCondition | FieldCondition | ClockCondition | ConditionGroup;
+interface RequirementsCondition {
+    readonly required?: readonly Condition[];
+    readonly excluded?: readonly Condition[];
+    readonly negate?: boolean;
+}
+type Condition = FilterCondition | FieldCondition | ClockCondition | ConditionGroup | RequirementsCondition;
+interface Collation {
+    readonly locale: string;
+    readonly sensitivity?: "base" | "accent" | "case" | "variant";
+    readonly numeric?: boolean;
+    readonly caseFirst?: "upper" | "lower" | "false";
+    readonly ignorePunctuation?: boolean;
+}
 type Constant = boolean | number | string | readonly string[] | readonly number[];
 interface OptionValue {
     readonly option: string;
@@ -226,6 +231,103 @@ interface SourcePolicy {
     readonly slack?: number | SlackShare;
     readonly failure?: "noItems" | "items";
 }
+type TruthText = boolean | "unknown";
+interface NodeBase {
+    readonly truth: TruthText;
+    readonly negated?: true;
+    readonly weight?: number;
+    readonly contribution?: readonly [
+        least: number,
+        most: number
+    ];
+}
+interface FieldNode extends NodeBase {
+    readonly kind: "field";
+    readonly field: string;
+    readonly operator: string;
+    readonly expected?: unknown;
+    readonly state: CellState | "missing";
+    readonly seen?: FieldValue;
+    readonly why?: "undeclared" | "operator" | "cell" | "operand" | "pattern" | "value" | "test";
+    readonly answeredBy?: "ifUnknown" | "unknownAs";
+}
+interface ClockNode extends NodeBase {
+    readonly kind: "clock";
+    readonly part: "hour" | "weekday" | "month" | "day";
+    readonly operator: string;
+    readonly expected?: unknown;
+    readonly seen?: number | string;
+    readonly why?: "operator" | "operand";
+}
+interface GroupNode extends NodeBase {
+    readonly kind: "group";
+    readonly match: string;
+    readonly members: readonly TruthNode[];
+    readonly least?: number;
+    readonly most?: number;
+    readonly threshold?: number;
+    readonly passed?: number;
+    readonly unknown?: number;
+    readonly atLeast?: number;
+    readonly atMost?: number;
+}
+interface FilterNode extends NodeBase {
+    readonly kind: "filter";
+    readonly type: string;
+    readonly options?: Readonly<Record<string, unknown>>;
+    readonly reading?: TruthNode;
+    readonly why?: "undefined" | "unreadable" | "notJoined";
+}
+interface CutNode extends NodeBase {
+    readonly kind: "cut";
+    readonly truth: "unknown";
+    readonly why: "depth" | "cycle";
+}
+interface RequirementsNode extends NodeBase {
+    readonly kind: "requirements";
+    readonly required: readonly TruthNode[];
+    readonly excluded: readonly TruthNode[];
+    readonly decided?: readonly [
+        "required" | "excluded",
+        number
+    ];
+}
+type TruthNode = FieldNode | ClockNode | GroupNode | FilterNode | CutNode | RequirementsNode;
+type ExplainStepName = "given" | "membership" | "hidden" | "childFilter" | "condition" | "dedupe" | "ownLimit" | "join" | "joinedFilter" | "hiddenList" | "nameDedupe" | "cut" | "pinned" | "limit";
+interface ExplainStep<Id extends number | string = number> {
+    readonly step: ExplainStepName;
+    readonly at: readonly number[];
+    readonly kept: boolean;
+    readonly tree?: TruthNode;
+    readonly by?: Id;
+    readonly place?: number;
+    readonly limit?: number;
+    readonly from?: readonly number[];
+    readonly stage?: CutStage;
+}
+interface Explanation<Id extends number | string = number> {
+    readonly item: Id;
+    readonly included: boolean;
+    readonly position?: number;
+    readonly state: ResultState;
+    readonly absent: readonly string[];
+    readonly steps: readonly ExplainStep<Id>[];
+}
+interface Preference {
+    readonly condition: Condition;
+    readonly weight?: number;
+}
+interface Ranking {
+    readonly preferred: readonly Preference[];
+}
+interface Score {
+    readonly floor: number;
+    readonly ceiling: number;
+    readonly preferences: readonly {
+        readonly truth: TruthText;
+        readonly weight: number;
+    }[];
+}
 interface Sort {
     readonly keys: string | readonly string[];
     readonly reverse?: boolean | readonly boolean[];
@@ -280,6 +382,7 @@ interface Request<Id extends number | string = number> {
     readonly families?: Readonly<Record<string, SourcePolicy>>;
     readonly nameSort?: Sort;
     readonly collation?: Collation;
+    readonly rankings?: Readonly<Record<string, Ranking>>;
     readonly bounded?: boolean;
 }
 type ResultState = "ready" | "empty" | "absent" | "error" | "loading" | "offline";
@@ -421,6 +524,9 @@ interface Authoring<S extends Schema = Schema> {
     atMost(k: number, ...conditions: Condition[]): ConditionGroup;
     majority(...conditions: Condition[]): ConditionGroup;
     not<C extends Condition>(condition: C): C;
+    requirements(roles: Omit<RequirementsCondition, "negate">): RequirementsCondition;
+    prefer(condition: Condition, weight?: number): Preference;
+    ranking(...preferred: Preference[]): Ranking;
     sort(...keys: (string | ReversedKey)[]): Sort;
     reversed(key: string): ReversedKey;
     library(condition?: Condition, options?: Pick<FilterSource, "sort" | "policy">): FilterSource;
@@ -434,7 +540,7 @@ interface Authoring<S extends Schema = Schema> {
 export declare function authoring<const S extends Schema = Schema>(schema?: S): Authoring<S>;
 type Severity = "error" | "warning";
 type DiagnosticPath = readonly (string | number)[];
-type DiagnosticCode = "shape" | "budget.nodes" | "budget.diagnostics" | "condition.depth" | "condition.cycle" | "condition.kinds" | "composite.depth" | "composite.cycle" | "field.undeclared" | "operator.notOffered" | "value.unfit" | "pattern.invalid" | "pattern.tooLong" | "count.bound.invalid" | "filter.undefined" | "filter.unreadable" | "filter.notJoined" | "sort.key.blank" | "sort.key.unheld" | "sort.name.manual" | "id.invalid" | "id.mixed" | "id.duplicate" | "enum.undeclared" | "day.outOfCalendar" | "range.reversed" | "clock.outOfRange" | "group.empty" | "group.match" | "group.weights" | "group.threshold" | "count.unreachable" | "sort.chain.orderOnly" | "sort.part.unreadable" | "composite.empty" | "family.undeclared" | "limit.nothing" | "role.missing" | "collation.locale" | "field.kind.unknown" | "role.undeclared" | "role.type" | "cell.undeclared" | "cell.state.unknown" | "cell.value.missing" | "cell.value.unfit" | "snapshot.format" | "snapshot.version" | "snapshot.member" | "operator.conflict" | "operator.duplicate" | "operator.example";
+type DiagnosticCode = "shape" | "budget.nodes" | "budget.diagnostics" | "condition.depth" | "condition.cycle" | "condition.kinds" | "composite.depth" | "composite.cycle" | "field.undeclared" | "operator.notOffered" | "value.unfit" | "pattern.invalid" | "pattern.tooLong" | "count.bound.invalid" | "filter.undefined" | "filter.unreadable" | "filter.notJoined" | "sort.key.blank" | "sort.key.unheld" | "sort.name.manual" | "id.invalid" | "id.mixed" | "id.duplicate" | "enum.undeclared" | "day.outOfCalendar" | "range.reversed" | "clock.outOfRange" | "group.empty" | "group.match" | "group.weights" | "group.threshold" | "count.unreachable" | "sort.chain.orderOnly" | "sort.part.unreadable" | "composite.empty" | "family.undeclared" | "limit.nothing" | "role.missing" | "requirements.empty" | "ranking.empty" | "ranking.weight" | "ranking.shadowed" | "collation.locale" | "field.kind.unknown" | "role.undeclared" | "role.type" | "cell.undeclared" | "cell.state.unknown" | "cell.value.missing" | "cell.value.unfit" | "snapshot.format" | "snapshot.version" | "snapshot.member" | "operator.conflict" | "operator.duplicate" | "operator.example";
 interface Diagnostic {
     readonly code: DiagnosticCode;
     readonly severity: Severity;
@@ -459,6 +565,7 @@ interface SortContext<Id extends number | string = number> {
     readonly viewId: string;
     readonly clock?: Clock;
     readonly collation?: Collation;
+    readonly rankings?: Readonly<Record<string, Ranking>>;
 }
 export declare function sortIds<Id extends number | string = number>(ids: readonly Id[], sort: Sort | undefined, ctx: SortContext<Id>): Id[];
 export declare function placeManually<Id extends number | string = number>(ids: readonly Id[], manualOrder: readonly Id[] | undefined, hidden?: ReadonlySet<Id>): Id[];
@@ -494,7 +601,10 @@ interface EncodedSnapshot<Id extends number | string = number> {
     readonly outside?: readonly EncodedItem<Id>[];
 }
 export declare function encodeSnapshot<Id extends number | string = number>(s: Snapshot<Id>): EncodedSnapshot<Id>;
+export declare function explain<Id extends number | string = number>(request: Request<Id>, snapshot: Snapshot<Id>, item: Id): Explanation<Id>;
+export declare function scoreOf<Id extends number | string = number>(ranking: Ranking, item: Id, snapshot: Snapshot<Id>, clock: Clock, definitions?: Definitions): Score;
 export declare function resolve<Id extends number | string = number>(given: Request<Id>, snapshot: Snapshot<Id>): Result<Id>;
+export declare function explainCondition<Id extends number | string = number>(c: Condition, item: Id, snapshot: Snapshot<Id>, clock: Clock, definitions?: Definitions): TruthNode;
 export declare function validateRequest(request: unknown, schema: Schema, options?: ValidationOptions): Diagnostic[];
 interface Engine {
     readonly operators: Readonly<Record<FieldType["kind"], readonly string[]>>;
@@ -511,6 +621,9 @@ interface Engine {
     readonly dependencies: typeof dependencies;
     readonly holdsUntil: typeof holdsUntil;
     readonly nextChange: typeof nextChange;
+    readonly explain: typeof explain;
+    readonly explainCondition: typeof explainCondition;
+    readonly scoreOf: typeof scoreOf;
 }
 interface EngineOptions {
     readonly operators?: readonly OperatorDescriptor[];
@@ -523,4 +636,4 @@ export declare const OPERATOR_DESCRIPTORS: readonly OperatorDescriptor[];
 export declare function createEngine(options?: EngineOptions): EngineOutcome;
 export declare function snapshotFrom<Id extends number | string = number>(records: readonly object[], schema: Schema, options?: SnapshotOptions): SnapshotOutcome<Id>;
 export declare function decodeSnapshot<Id extends number | string = number>(value: unknown): SnapshotOutcome<Id>;
-export type { Authoring, Cell, CellState, ChildProvenance, Clock, ClockCondition, ClockMember, Collation, CompositeChild, CompositeSource, Condition, ConditionGroup, CutStage, DefinedChoice, DefinedClock, DefinedField, DefinedGroup, DefinedValue, Definition, Definitions, Dependencies, Diagnostic, DiagnosticCode, DiagnosticPath, EncodedCell, EncodedItem, EncodedSnapshot, Engine, EngineOutcome, FieldCondition, FieldId, FieldOperator, FieldType, FieldValue, FilterCondition, FilterDefinition, FilterSource, Hold, ItemId, KeyDedupe, MemberValue, OperandShape, OperatorContext, OperatorDescriptor, OperatorExample, Operators, OptionValue, ProvidedSource, Request, Result, ResultState, Roles, Schema, Severity, SlackShare, Snapshot, SnapshotOptions, SnapshotOutcome, Sort, SortContext, SortDefinition, SortPart, Source, SourcePolicy, Truth, ValidationOptions, ViewBuilder };
+export type { Authoring, Cell, CellState, ChildProvenance, Clock, ClockCondition, ClockMember, Collation, CompositeChild, CompositeSource, Condition, ConditionGroup, CutStage, DefinedChoice, DefinedClock, DefinedField, DefinedGroup, DefinedValue, Definition, Definitions, Dependencies, Diagnostic, DiagnosticCode, DiagnosticPath, EncodedCell, EncodedItem, EncodedSnapshot, Engine, EngineOutcome, ExplainStep, Explanation, FieldCondition, FieldId, FieldOperator, FieldType, FieldValue, FilterCondition, FilterDefinition, FilterSource, Hold, ItemId, KeyDedupe, MemberValue, OperandShape, OperatorContext, OperatorDescriptor, OperatorExample, Operators, OptionValue, Preference, ProvidedSource, Ranking, Request, RequirementsCondition, Result, ResultState, Roles, Schema, Score, Severity, SlackShare, Snapshot, SnapshotOptions, SnapshotOutcome, Sort, SortContext, SortDefinition, SortPart, Source, SourcePolicy, Truth, TruthNode, TruthText, ValidationOptions, ViewBuilder };

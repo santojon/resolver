@@ -8,12 +8,15 @@ import { BUILT_INS } from "./descriptors";
 import { definitionCondition, expandCondition } from "./definitions";
 import type { Diagnostic } from "./diagnostic-types";
 import { type Findings, findings, ordered } from "./diagnostics";
+import { explain } from "./explain";
 import { evaluateField } from "./fields";
 import { type Table, tableOf, within } from "./operator-table";
 import type { OperatorDescriptor } from "./operator-types";
+import { scoreOf } from "./ranking";
 import { resolve } from "./resolve";
 import type { FieldType } from "./snapshot-types";
 import { sortIds } from "./sorting";
+import { explainCondition } from "./truth-tree";
 import { validateRequest } from "./validate";
 
 /** One set of operators, with the functions that read conditions through them, each bound to those operators. */
@@ -47,6 +50,12 @@ export interface Engine {
   readonly holdsUntil: typeof holdsUntil;
   /** The first start of a local hour at which a condition's answer for an item changes. */
   readonly nextChange: typeof nextChange;
+  /** Whether a request includes an item, and what each step did with it. */
+  readonly explain: typeof explain;
+  /** The truth tree of a condition for one item. */
+  readonly explainCondition: typeof explainCondition;
+  /** The score of an item in a ranking. */
+  readonly scoreOf: typeof scoreOf;
 }
 
 /** What an engine knows beside the built-in operators. */
@@ -96,6 +105,9 @@ function engineOf(table: Table): Engine {
     dependencies: bound(table, dependencies),
     holdsUntil: bound(table, holdsUntil),
     nextChange: bound(table, nextChange),
+    explain: bound(table, explain),
+    explainCondition: bound(table, explainCondition),
+    scoreOf: bound(table, scoreOf),
   });
 }
 

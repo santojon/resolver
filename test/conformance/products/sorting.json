@@ -209,6 +209,115 @@
         "ids": [31, 32, 33, 21],
         "state": "ready"
       }
+    },
+    {
+      "name": "a ranking key orders the products by their fit",
+      "sort": {
+        "keys": "fit"
+      },
+      "rankings": {
+        "fit": {
+          "preferred": [
+            {
+              "condition": {
+                "field": "stock",
+                "operator": "greaterThan",
+                "value": 0
+              },
+              "weight": 2
+            },
+            {
+              "condition": {
+                "field": "rating",
+                "operator": "greaterThanOrEqual",
+                "value": 60
+              }
+            },
+            {
+              "condition": {
+                "field": "tier",
+                "operator": "isAnyOf",
+                "value": ["basic"]
+              },
+              "weight": -1
+            }
+          ]
+        }
+      },
+      "expect": [21, 34, 29, 31, 32, 33, 26, 28, 35, 24, 22, 27, 36, 37, 38, 39]
+    },
+    {
+      "name": "a provider's order holds the key before a ranking of the same id",
+      "sort": {
+        "keys": "fit"
+      },
+      "ids": [31, 21, 22],
+      "orders": {
+        "fit": [22, 31, 21]
+      },
+      "rankings": {
+        "fit": {
+          "preferred": [
+            {
+              "condition": {
+                "field": "stock",
+                "operator": "greaterThan",
+                "value": 0
+              }
+            }
+          ]
+        }
+      },
+      "expect": [22, 31, 21]
+    },
+    {
+      "name": "the score of a product with an unknown rating",
+      "item": 24,
+      "score": {
+        "preferred": [
+          {
+            "condition": {
+              "field": "stock",
+              "operator": "greaterThan",
+              "value": 0
+            },
+            "weight": 2
+          },
+          {
+            "condition": {
+              "field": "rating",
+              "operator": "greaterThanOrEqual",
+              "value": 60
+            }
+          },
+          {
+            "condition": {
+              "field": "tier",
+              "operator": "isAnyOf",
+              "value": ["basic"]
+            },
+            "weight": -1
+          }
+        ]
+      },
+      "expect": {
+        "floor": 250,
+        "ceiling": 500,
+        "preferences": [
+          {
+            "truth": true,
+            "weight": 2
+          },
+          {
+            "truth": "unknown",
+            "weight": 1
+          },
+          {
+            "truth": true,
+            "weight": -1
+          }
+        ]
+      }
     }
   ]
 }

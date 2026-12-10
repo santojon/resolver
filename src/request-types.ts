@@ -2,6 +2,7 @@
 import type { Collation } from "./collation";
 import type { Definitions } from "./definition-types";
 import type { SourcePolicy } from "./policy-types";
+import type { Ranking } from "./ranking-types";
 import type { Clock } from "./snapshot-types";
 import type { Sort, Source } from "./source-types";
 
@@ -45,6 +46,13 @@ export interface Request<Id extends number | string = number> {
   readonly nameSort?: Sort;
   /** How text orders in every sort of the request; the runtime's default without it. */
   readonly collation?: Collation;
+  /**
+   * Preferences by id: a sort key that nothing else holds orders by the ranking of that id, the
+   * best score first.
+   *
+   * @since 0.2.0
+   */
+  readonly rankings?: Readonly<Record<string, Ranking>>;
   /**
    * Reads each source only so far past the limit, and each composite child up to a cap; without
    * it every source is read whole and the limit is the only cut.

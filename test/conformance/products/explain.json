@@ -1,0 +1,406 @@
+{
+  "format": 1,
+  "clock": {
+    "now": 1798756200000,
+    "offsetMinutes": 120
+  },
+  "families": {
+    "partner": {
+      "dedupe": "added"
+    },
+    "range": {
+      "membership": "libraryIfFiltered",
+      "hidden": "leaveOutUnlessAsked",
+      "condition": "skip",
+      "dedupe": "added",
+      "total": "counted"
+    }
+  },
+  "cases": [
+    {
+      "name": "a stale stock count passes and shows the value it saw",
+      "explainCondition": {
+        "field": "stock",
+        "operator": "greaterThan",
+        "value": 0
+      },
+      "item": 33,
+      "expect": {
+        "kind": "field",
+        "truth": true,
+        "field": "stock",
+        "operator": "greaterThan",
+        "expected": 0,
+        "state": "stale",
+        "seen": 2
+      }
+    },
+    {
+      "name": "an answer for an unknown rating says it answered",
+      "explainCondition": {
+        "field": "rating",
+        "operator": "greaterThan",
+        "value": 50,
+        "ifUnknown": false
+      },
+      "item": 24,
+      "expect": {
+        "kind": "field",
+        "truth": false,
+        "field": "rating",
+        "operator": "greaterThan",
+        "expected": 50,
+        "state": "unknown",
+        "answeredBy": "ifUnknown"
+      }
+    },
+    {
+      "name": "a price compared with a text is unknown because of the operand",
+      "explainCondition": {
+        "field": "price",
+        "operator": "lessThan",
+        "value": "30"
+      },
+      "item": 31,
+      "expect": {
+        "kind": "field",
+        "truth": "unknown",
+        "field": "price",
+        "operator": "lessThan",
+        "expected": "30",
+        "state": "known",
+        "seen": 20,
+        "why": "operand"
+      }
+    },
+    {
+      "name": "a negated field condition marks the negation and turns the answer",
+      "explainCondition": {
+        "field": "tier",
+        "operator": "isAnyOf",
+        "value": ["pro"],
+        "negate": true
+      },
+      "item": 21,
+      "expect": {
+        "kind": "field",
+        "truth": false,
+        "negated": true,
+        "field": "tier",
+        "operator": "isAnyOf",
+        "expected": ["pro"],
+        "state": "known",
+        "seen": "pro"
+      }
+    },
+    {
+      "name": "a weighted group over a price in error shows the least and the most",
+      "explainCondition": {
+        "match": "weighted",
+        "threshold": 2,
+        "conditions": [
+          {
+            "field": "price",
+            "operator": "lessThan",
+            "value": 30
+          },
+          {
+            "field": "stock",
+            "operator": "greaterThan",
+            "value": 0
+          },
+          {
+            "field": "rating",
+            "operator": "greaterThan",
+            "value": 50
+          }
+        ]
+      },
+      "item": 26,
+      "expect": {
+        "kind": "group",
+        "truth": "unknown",
+        "match": "weighted",
+        "members": [
+          {
+            "kind": "field",
+            "truth": "unknown",
+            "field": "price",
+            "operator": "lessThan",
+            "expected": 30,
+            "state": "error",
+            "why": "cell",
+            "weight": 1,
+            "contribution": [0, 1]
+          },
+          {
+            "kind": "field",
+            "truth": true,
+            "field": "stock",
+            "operator": "greaterThan",
+            "expected": 0,
+            "state": "known",
+            "seen": 5,
+            "weight": 1,
+            "contribution": [1, 1]
+          },
+          {
+            "kind": "field",
+            "truth": false,
+            "field": "rating",
+            "operator": "greaterThan",
+            "expected": 50,
+            "state": "known",
+            "seen": 30,
+            "weight": 1,
+            "contribution": [0, 0]
+          }
+        ],
+        "least": 1,
+        "most": 2,
+        "threshold": 2
+      }
+    },
+    {
+      "name": "the dedupe of added products names the one that stayed",
+      "explain": {
+        "source": {
+          "kind": "provided",
+          "id": "lamps",
+          "family": "partner",
+          "items": [31, 32]
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": 32,
+      "expect": {
+        "item": 32,
+        "included": false,
+        "state": "ready",
+        "absent": [],
+        "steps": [
+          {
+            "step": "given",
+            "at": [],
+            "kept": true
+          },
+          {
+            "step": "dedupe",
+            "at": [],
+            "kept": false,
+            "by": 31
+          }
+        ]
+      }
+    },
+    {
+      "name": "the hidden list removes a product",
+      "explain": {
+        "source": {
+          "kind": "provided",
+          "id": "kettles",
+          "items": [21, 22]
+        },
+        "hidden": [22],
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": 22,
+      "expect": {
+        "item": 22,
+        "included": false,
+        "state": "ready",
+        "absent": [],
+        "steps": [
+          {
+            "step": "given",
+            "at": [],
+            "kept": true
+          },
+          {
+            "step": "hiddenList",
+            "at": [],
+            "kept": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a child's own limit leaves a product out at its place",
+      "explain": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "picks",
+                "items": [21, 22, 28]
+              },
+              "limit": 2
+            }
+          ]
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": 28,
+      "expect": {
+        "item": 28,
+        "included": false,
+        "state": "ready",
+        "absent": [],
+        "steps": [
+          {
+            "step": "given",
+            "at": [0],
+            "kept": true
+          },
+          {
+            "step": "ownLimit",
+            "at": [0],
+            "kept": false,
+            "place": 2,
+            "limit": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "a pinned product follows what the source gave",
+      "explain": {
+        "source": {
+          "kind": "provided",
+          "id": "kettles",
+          "items": [21]
+        },
+        "sort": {
+          "keys": "manual"
+        },
+        "manualOrder": [28],
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": 28,
+      "expect": {
+        "item": 28,
+        "included": true,
+        "position": 1,
+        "state": "ready",
+        "absent": [],
+        "steps": [
+          {
+            "step": "given",
+            "at": [],
+            "kept": false
+          },
+          {
+            "step": "pinned",
+            "at": [],
+            "kept": true
+          },
+          {
+            "step": "limit",
+            "at": [],
+            "kept": true,
+            "place": 1,
+            "limit": 10
+          }
+        ]
+      }
+    },
+    {
+      "name": "a retired product in a range is left out by its role",
+      "explain": {
+        "source": {
+          "kind": "provided",
+          "id": "range",
+          "family": "range",
+          "items": [21, 24]
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": 24,
+      "expect": {
+        "item": 24,
+        "included": false,
+        "state": "ready",
+        "absent": [],
+        "steps": [
+          {
+            "step": "given",
+            "at": [],
+            "kept": true
+          },
+          {
+            "step": "hidden",
+            "at": [],
+            "kept": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a composite's child filter leaves out a product out of stock",
+      "explain": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "childFilter": {
+            "field": "stock",
+            "operator": "greaterThan",
+            "value": 0
+          },
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "kettles",
+                "items": [21, 22]
+              }
+            }
+          ]
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": 22,
+      "expect": {
+        "item": 22,
+        "included": false,
+        "state": "ready",
+        "absent": [],
+        "steps": [
+          {
+            "step": "given",
+            "at": [0],
+            "kept": true
+          },
+          {
+            "step": "childFilter",
+            "at": [0],
+            "kept": false,
+            "tree": {
+              "kind": "field",
+              "truth": false,
+              "field": "stock",
+              "operator": "greaterThan",
+              "expected": 0,
+              "state": "known",
+              "seen": 0
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

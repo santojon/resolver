@@ -2,6 +2,8 @@
 // each name stays once when the request asks, and a bounded resolution cuts the list to its read
 // size.
 import { dedupeByTitle } from "./dedupe";
+import type { Notes } from "./explain-types";
+import { noteDedupe, noteStep } from "./notes";
 import type { CutStage, Request, ResultState } from "./request-types";
 import type { AnyId, Snapshot } from "./snapshot-types";
 import type { SortContext } from "./sorting";
@@ -26,6 +28,8 @@ export interface Context {
   readonly bounded: boolean;
   /** The stages that left items out so far. */
   readonly cut: Set<CutStage>;
+  /** Present when one item is explained. */
+  readonly notes?: Notes;
 }
 
 /** How many items a bounded source reads for a limit: the limit, twice the hidden items and the
@@ -43,9 +47,23 @@ export function sizeIn(ctx: Context, limit: number, slack = 0): number {
  *  cut them. */
 export const keptCount = (done: Resolved): number => done.ids.length + (done.past?.length ?? 0);
 
+function shownOf(ids: readonly AnyId[], ctx: Context): AnyId[] {
+  if (ctx.hidden.size === 0) return [...ids];
+  const out = ids.filter((id) => !ctx.hidden.has(id));
+  noteStep(ctx.notes, "hiddenList", ids, out);
+  return out;
+}
+
+function namedOnce(ids: AnyId[], ctx: Context): AnyId[] {
+  const { request, snapshot } = ctx;
+  if (!request.dedupeByName) return ids;
+  const once = (list: AnyId[]) => dedupeByTitle(list, snapshot, request.unnamedPrefix);
+  const out = ids.length > 1 ? once(ids) : ids;
+  noteDedupe(ctx.notes, "nameDedupe", ids, out, once);
+  return out;
+}
+
 export function finish(ids: readonly AnyId[], size: number, ctx: Context): Resolved {
-  let out = ctx.hidden.size > 0 ? ids.filter((id) => !ctx.hidden.has(id)) : [...ids];
-  if (ctx.request.dedupeByName && out.length > 1)
-    out = dedupeByTitle(out, ctx.snapshot, ctx.request.unnamedPrefix);
+  const out = namedOnce(shownOf(ids, ctx), ctx);
   return out.length > size ? { ids: out.slice(0, size), past: out.slice(size) } : { ids: out };
 }

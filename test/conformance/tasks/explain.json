@@ -1,0 +1,414 @@
+{
+  "format": 1,
+  "clock": {
+    "now": 1773099000000,
+    "offsetMinutes": -300
+  },
+  "cases": [
+    {
+      "name": "an estimate still loading is unknown because of its cell",
+      "explainCondition": {
+        "field": "estimate",
+        "operator": "lessThan",
+        "value": 3600
+      },
+      "item": "t-108",
+      "expect": {
+        "kind": "field",
+        "truth": "unknown",
+        "field": "estimate",
+        "operator": "lessThan",
+        "expected": 3600,
+        "state": "loading",
+        "why": "cell"
+      }
+    },
+    {
+      "name": "points in an absent cell show the state and no value",
+      "explainCondition": {
+        "field": "points",
+        "operator": "greaterThan",
+        "value": 2
+      },
+      "item": "t-102",
+      "expect": {
+        "kind": "field",
+        "truth": "unknown",
+        "field": "points",
+        "operator": "greaterThan",
+        "expected": 2,
+        "state": "absent",
+        "why": "cell"
+      }
+    },
+    {
+      "name": "a weekday condition shows the local day it read",
+      "explainCondition": {
+        "clock": "weekday",
+        "operator": "isAnyOf",
+        "value": [1, 2, 3, 4, 5]
+      },
+      "item": "t-105",
+      "expect": {
+        "kind": "clock",
+        "truth": true,
+        "part": "weekday",
+        "operator": "isAnyOf",
+        "expected": [1, 2, 3, 4, 5],
+        "seen": 1
+      }
+    },
+    {
+      "name": "a clock condition with an operator of a field is unknown",
+      "explainCondition": {
+        "clock": "hour",
+        "operator": "equals",
+        "value": 9
+      },
+      "item": "t-105",
+      "expect": {
+        "kind": "clock",
+        "truth": "unknown",
+        "part": "hour",
+        "operator": "equals",
+        "expected": 9,
+        "seen": 18,
+        "why": "operator"
+      }
+    },
+    {
+      "name": "exactly one of three labels counts each member",
+      "explainCondition": {
+        "match": "count",
+        "atLeast": 1,
+        "atMost": 1,
+        "conditions": [
+          {
+            "field": "labels",
+            "operator": "hasAnyOf",
+            "value": ["home"]
+          },
+          {
+            "field": "labels",
+            "operator": "hasAnyOf",
+            "value": ["outdoor"]
+          },
+          {
+            "field": "labels",
+            "operator": "hasAnyOf",
+            "value": ["work"]
+          }
+        ]
+      },
+      "item": "t-105",
+      "expect": {
+        "kind": "group",
+        "truth": false,
+        "match": "count",
+        "members": [
+          {
+            "kind": "field",
+            "truth": true,
+            "field": "labels",
+            "operator": "hasAnyOf",
+            "expected": ["home"],
+            "state": "known",
+            "seen": ["home", "outdoor"]
+          },
+          {
+            "kind": "field",
+            "truth": true,
+            "field": "labels",
+            "operator": "hasAnyOf",
+            "expected": ["outdoor"],
+            "state": "known",
+            "seen": ["home", "outdoor"]
+          },
+          {
+            "kind": "field",
+            "truth": false,
+            "field": "labels",
+            "operator": "hasAnyOf",
+            "expected": ["work"],
+            "state": "known",
+            "seen": ["home", "outdoor"]
+          }
+        ],
+        "passed": 2,
+        "unknown": 0,
+        "atLeast": 1,
+        "atMost": 1
+      }
+    },
+    {
+      "name": "a task given by the second child of a union",
+      "explain": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "mine",
+                "items": ["t-101"]
+              }
+            },
+            {
+              "source": {
+                "kind": "provided",
+                "id": "team",
+                "items": ["t-105", "t-101"]
+              }
+            }
+          ]
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": "t-105",
+      "expect": {
+        "item": "t-105",
+        "included": true,
+        "position": 1,
+        "state": "ready",
+        "absent": [],
+        "steps": [
+          {
+            "step": "given",
+            "at": [0],
+            "kept": false
+          },
+          {
+            "step": "given",
+            "at": [1],
+            "kept": true
+          },
+          {
+            "step": "join",
+            "at": [],
+            "kept": true,
+            "from": [1]
+          },
+          {
+            "step": "limit",
+            "at": [],
+            "kept": true,
+            "place": 1,
+            "limit": 10
+          }
+        ]
+      }
+    },
+    {
+      "name": "a task no source lists has one given step",
+      "explain": {
+        "source": {
+          "kind": "provided",
+          "id": "mine",
+          "items": ["t-101"]
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": "t-110",
+      "expect": {
+        "item": "t-110",
+        "included": false,
+        "state": "ready",
+        "absent": [],
+        "steps": [
+          {
+            "step": "given",
+            "at": [],
+            "kept": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a blocked task is left out by its source's condition",
+      "explain": {
+        "source": {
+          "kind": "provided",
+          "id": "open",
+          "items": ["t-105", "t-103"],
+          "condition": {
+            "field": "blocked",
+            "operator": "equals",
+            "value": false
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": "t-103",
+      "expect": {
+        "item": "t-103",
+        "included": false,
+        "state": "ready",
+        "absent": [],
+        "steps": [
+          {
+            "step": "given",
+            "at": [],
+            "kept": true
+          },
+          {
+            "step": "condition",
+            "at": [],
+            "kept": false,
+            "tree": {
+              "kind": "field",
+              "truth": false,
+              "field": "blocked",
+              "operator": "equals",
+              "expected": false,
+              "state": "known",
+              "seen": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a source in error gives no task",
+      "explain": {
+        "source": {
+          "kind": "provided",
+          "id": "remote",
+          "items": ["t-101"],
+          "state": "error"
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": "t-101",
+      "expect": {
+        "item": "t-101",
+        "included": false,
+        "state": "error",
+        "absent": [],
+        "steps": [
+          {
+            "step": "given",
+            "at": [],
+            "kept": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "requirements show both lists and the exclusion that decided",
+      "explainCondition": {
+        "required": [
+          {
+            "field": "points",
+            "operator": "greaterThan",
+            "value": 1
+          }
+        ],
+        "excluded": [
+          {
+            "field": "done",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "blocked",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      },
+      "item": "t-103",
+      "expect": {
+        "kind": "requirements",
+        "truth": false,
+        "required": [
+          {
+            "kind": "field",
+            "truth": true,
+            "field": "points",
+            "operator": "greaterThan",
+            "expected": 1,
+            "state": "known",
+            "seen": 5
+          }
+        ],
+        "excluded": [
+          {
+            "kind": "field",
+            "truth": false,
+            "field": "done",
+            "operator": "equals",
+            "expected": true,
+            "state": "known",
+            "seen": false
+          },
+          {
+            "kind": "field",
+            "truth": true,
+            "field": "blocked",
+            "operator": "equals",
+            "expected": true,
+            "state": "known",
+            "seen": true
+          }
+        ],
+        "decided": ["excluded", 1]
+      }
+    },
+    {
+      "name": "requirements left unknown name the first requirement not known",
+      "explainCondition": {
+        "required": [
+          {
+            "field": "estimate",
+            "operator": "lessThan",
+            "value": 3600
+          }
+        ],
+        "excluded": [
+          {
+            "field": "due",
+            "operator": "before",
+            "value": "2026-03-01"
+          }
+        ]
+      },
+      "item": "t-108",
+      "expect": {
+        "kind": "requirements",
+        "truth": "unknown",
+        "required": [
+          {
+            "kind": "field",
+            "truth": "unknown",
+            "field": "estimate",
+            "operator": "lessThan",
+            "expected": 3600,
+            "state": "loading",
+            "why": "cell"
+          }
+        ],
+        "excluded": [
+          {
+            "kind": "field",
+            "truth": "unknown",
+            "field": "due",
+            "operator": "before",
+            "expected": "2026-03-01",
+            "state": "unknown",
+            "why": "cell"
+          }
+        ],
+        "decided": ["required", 0]
+      }
+    }
+  ]
+}

@@ -1,0 +1,799 @@
+{
+  "format": 1,
+  "clock": {
+    "now": 1792065600000,
+    "offsetMinutes": 0
+  },
+  "definitions": {
+    "filters": {
+      "short": {
+        "condition": {
+          "field": "pages",
+          "operator": "lessThan",
+          "value": {
+            "option": "max",
+            "default": 100
+          }
+        },
+        "joined": true
+      }
+    }
+  },
+  "families": {
+    "catalog": {
+      "membership": "library"
+    }
+  },
+  "cases": [
+    {
+      "name": "a known page count passes and shows the value it saw",
+      "explainCondition": {
+        "field": "pages",
+        "operator": "lessThan",
+        "value": 300
+      },
+      "item": 3,
+      "expect": {
+        "kind": "field",
+        "truth": true,
+        "field": "pages",
+        "operator": "lessThan",
+        "expected": 300,
+        "state": "known",
+        "seen": 96
+      }
+    },
+    {
+      "name": "a page count still loading is unknown because of its cell",
+      "explainCondition": {
+        "field": "pages",
+        "operator": "lessThan",
+        "value": 300
+      },
+      "item": 1,
+      "expect": {
+        "kind": "field",
+        "truth": "unknown",
+        "field": "pages",
+        "operator": "lessThan",
+        "expected": 300,
+        "state": "loading",
+        "why": "cell"
+      }
+    },
+    {
+      "name": "a stand-in answers for a page count still loading",
+      "explainCondition": {
+        "field": "pages",
+        "operator": "lessThan",
+        "value": 300,
+        "unknownAs": 0
+      },
+      "item": 1,
+      "expect": {
+        "kind": "field",
+        "truth": true,
+        "field": "pages",
+        "operator": "lessThan",
+        "expected": 300,
+        "state": "loading",
+        "answeredBy": "unknownAs"
+      }
+    },
+    {
+      "name": "a known cell without a value is unknown because of the value",
+      "explainCondition": {
+        "field": "pages",
+        "operator": "lessThan",
+        "value": 300
+      },
+      "item": 8,
+      "expect": {
+        "kind": "field",
+        "truth": "unknown",
+        "field": "pages",
+        "operator": "lessThan",
+        "expected": 300,
+        "state": "known",
+        "why": "value"
+      }
+    },
+    {
+      "name": "a field the world does not declare is unknown",
+      "explainCondition": {
+        "field": "weight",
+        "operator": "lessThan",
+        "value": 3
+      },
+      "item": 3,
+      "expect": {
+        "kind": "field",
+        "truth": "unknown",
+        "field": "weight",
+        "operator": "lessThan",
+        "expected": 3,
+        "state": "missing",
+        "why": "undeclared"
+      }
+    },
+    {
+      "name": "an operator the number type does not offer is unknown",
+      "explainCondition": {
+        "field": "pages",
+        "operator": "contains",
+        "value": "1"
+      },
+      "item": 3,
+      "expect": {
+        "kind": "field",
+        "truth": "unknown",
+        "field": "pages",
+        "operator": "contains",
+        "expected": "1",
+        "state": "known",
+        "seen": 96,
+        "why": "operator"
+      }
+    },
+    {
+      "name": "a pattern that does not compile is unknown",
+      "explainCondition": {
+        "field": "title",
+        "operator": "matches",
+        "value": "("
+      },
+      "item": 3,
+      "expect": {
+        "kind": "field",
+        "truth": "unknown",
+        "field": "title",
+        "operator": "matches",
+        "expected": "(",
+        "state": "known",
+        "seen": "bent ladder",
+        "why": "pattern"
+      }
+    },
+    {
+      "name": "a weighted group shows what each member adds",
+      "explainCondition": {
+        "match": "weighted",
+        "weights": [2, 1, -1],
+        "threshold": 2,
+        "conditions": [
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          },
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "opened",
+            "operator": "after",
+            "value": "2026-10-01"
+          }
+        ]
+      },
+      "item": 7,
+      "expect": {
+        "kind": "group",
+        "truth": "unknown",
+        "match": "weighted",
+        "members": [
+          {
+            "kind": "field",
+            "truth": true,
+            "field": "pages",
+            "operator": "lessThan",
+            "expected": 300,
+            "state": "known",
+            "seen": 212,
+            "weight": 2,
+            "contribution": [2, 2]
+          },
+          {
+            "kind": "field",
+            "truth": false,
+            "field": "finished",
+            "operator": "equals",
+            "expected": true,
+            "state": "known",
+            "seen": false,
+            "weight": 1,
+            "contribution": [0, 0]
+          },
+          {
+            "kind": "field",
+            "truth": "unknown",
+            "field": "opened",
+            "operator": "after",
+            "expected": "2026-10-01",
+            "state": "unknown",
+            "why": "cell",
+            "weight": -1,
+            "contribution": [-1, 0]
+          }
+        ],
+        "least": 1,
+        "most": 2,
+        "threshold": 2
+      }
+    },
+    {
+      "name": "a count group counts the members that pass and those unknown",
+      "explainCondition": {
+        "match": "count",
+        "atLeast": 2,
+        "conditions": [
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          },
+          {
+            "field": "progress",
+            "operator": "equals",
+            "value": 0
+          },
+          {
+            "field": "opened",
+            "operator": "after",
+            "value": "2026-10-01"
+          },
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      },
+      "item": 7,
+      "expect": {
+        "kind": "group",
+        "truth": true,
+        "match": "count",
+        "members": [
+          {
+            "kind": "field",
+            "truth": true,
+            "field": "pages",
+            "operator": "lessThan",
+            "expected": 300,
+            "state": "known",
+            "seen": 212
+          },
+          {
+            "kind": "field",
+            "truth": true,
+            "field": "progress",
+            "operator": "equals",
+            "expected": 0,
+            "state": "known",
+            "seen": 0
+          },
+          {
+            "kind": "field",
+            "truth": "unknown",
+            "field": "opened",
+            "operator": "after",
+            "expected": "2026-10-01",
+            "state": "unknown",
+            "why": "cell"
+          },
+          {
+            "kind": "field",
+            "truth": false,
+            "field": "finished",
+            "operator": "equals",
+            "expected": true,
+            "state": "known",
+            "seen": false
+          }
+        ],
+        "passed": 2,
+        "unknown": 1,
+        "atLeast": 2,
+        "atMost": 4
+      }
+    },
+    {
+      "name": "a filter condition shows its options and the tree it reads as",
+      "explainCondition": {
+        "filter": "short",
+        "options": {
+          "max": 150
+        }
+      },
+      "item": 3,
+      "expect": {
+        "kind": "filter",
+        "type": "short",
+        "options": {
+          "max": 150
+        },
+        "truth": true,
+        "reading": {
+          "kind": "field",
+          "truth": true,
+          "field": "pages",
+          "operator": "lessThan",
+          "expected": 150,
+          "state": "known",
+          "seen": 96
+        }
+      }
+    },
+    {
+      "name": "a filter type nothing defines is unknown and left unread",
+      "explainCondition": {
+        "filter": "long"
+      },
+      "item": 3,
+      "expect": {
+        "kind": "filter",
+        "type": "long",
+        "truth": "unknown",
+        "why": "undefined"
+      }
+    },
+    {
+      "name": "a negated group turns its answer",
+      "explainCondition": {
+        "match": "all",
+        "negate": true,
+        "conditions": [
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          },
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": false
+          }
+        ]
+      },
+      "item": 3,
+      "expect": {
+        "kind": "group",
+        "truth": false,
+        "negated": true,
+        "match": "all",
+        "members": [
+          {
+            "kind": "field",
+            "truth": true,
+            "field": "pages",
+            "operator": "lessThan",
+            "expected": 300,
+            "state": "known",
+            "seen": 96
+          },
+          {
+            "kind": "field",
+            "truth": true,
+            "field": "finished",
+            "operator": "equals",
+            "expected": false,
+            "state": "known",
+            "seen": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a clock condition shows the hour it read",
+      "explainCondition": {
+        "clock": "hour",
+        "operator": "within",
+        "value": [9, 17]
+      },
+      "item": 3,
+      "expect": {
+        "kind": "clock",
+        "truth": true,
+        "part": "hour",
+        "operator": "within",
+        "expected": [9, 17],
+        "seen": 12
+      }
+    },
+    {
+      "name": "a filter source shows the condition that left a long book out",
+      "explain": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": 9,
+      "expect": {
+        "item": 9,
+        "included": false,
+        "state": "ready",
+        "absent": [],
+        "steps": [
+          {
+            "step": "given",
+            "at": [],
+            "kept": true
+          },
+          {
+            "step": "condition",
+            "at": [],
+            "kept": false,
+            "tree": {
+              "kind": "field",
+              "truth": false,
+              "field": "pages",
+              "operator": "lessThan",
+              "expected": 300,
+              "state": "known",
+              "seen": 540
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a source that leaves hidden books out stops at the hidden role",
+      "explain": {
+        "source": {
+          "kind": "filter",
+          "policy": {
+            "hidden": "leaveOut"
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": 9,
+      "expect": {
+        "item": 9,
+        "included": false,
+        "state": "ready",
+        "absent": [],
+        "steps": [
+          {
+            "step": "given",
+            "at": [],
+            "kept": true
+          },
+          {
+            "step": "hidden",
+            "at": [],
+            "kept": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a book past the limit keeps every step but the limit",
+      "explain": {
+        "source": {
+          "kind": "provided",
+          "id": "picks",
+          "family": "catalog",
+          "items": [3, 12, 7]
+        },
+        "limit": 2,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": 7,
+      "expect": {
+        "item": 7,
+        "included": false,
+        "state": "ready",
+        "absent": [],
+        "steps": [
+          {
+            "step": "given",
+            "at": [],
+            "kept": true
+          },
+          {
+            "step": "membership",
+            "at": [],
+            "kept": true
+          },
+          {
+            "step": "limit",
+            "at": [],
+            "kept": false,
+            "place": 2,
+            "limit": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "the name dedupe names the book that stayed",
+      "explain": {
+        "source": {
+          "kind": "filter"
+        },
+        "sort": {
+          "keys": "title"
+        },
+        "dedupeByName": true,
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": 2,
+      "expect": {
+        "item": 2,
+        "included": false,
+        "state": "ready",
+        "absent": [],
+        "steps": [
+          {
+            "step": "given",
+            "at": [],
+            "kept": true
+          },
+          {
+            "step": "dedupe",
+            "at": [],
+            "kept": true
+          },
+          {
+            "step": "nameDedupe",
+            "at": [],
+            "kept": false,
+            "by": 12
+          }
+        ]
+      }
+    },
+    {
+      "name": "a composite follows a book through each child, the join and the joined filter",
+      "explain": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "joinedFilter": {
+            "filter": "short"
+          },
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "picks",
+                "family": "catalog",
+                "items": [3, 7]
+              }
+            },
+            {
+              "source": {
+                "kind": "filter",
+                "condition": {
+                  "filter": "short"
+                }
+              }
+            }
+          ]
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": 3,
+      "expect": {
+        "item": 3,
+        "included": true,
+        "position": 0,
+        "state": "ready",
+        "absent": [],
+        "steps": [
+          {
+            "step": "given",
+            "at": [0],
+            "kept": true
+          },
+          {
+            "step": "membership",
+            "at": [0],
+            "kept": true
+          },
+          {
+            "step": "given",
+            "at": [1],
+            "kept": true
+          },
+          {
+            "step": "condition",
+            "at": [1],
+            "kept": true,
+            "tree": {
+              "kind": "filter",
+              "type": "short",
+              "truth": true,
+              "reading": {
+                "kind": "field",
+                "truth": true,
+                "field": "pages",
+                "operator": "lessThan",
+                "expected": 100,
+                "state": "known",
+                "seen": 96
+              }
+            }
+          },
+          {
+            "step": "dedupe",
+            "at": [1],
+            "kept": true
+          },
+          {
+            "step": "join",
+            "at": [],
+            "kept": true,
+            "from": [0, 1]
+          },
+          {
+            "step": "joinedFilter",
+            "at": [],
+            "kept": true,
+            "tree": {
+              "kind": "filter",
+              "type": "short",
+              "truth": true,
+              "reading": {
+                "kind": "field",
+                "truth": true,
+                "field": "pages",
+                "operator": "lessThan",
+                "expected": 100,
+                "state": "known",
+                "seen": 96
+              }
+            }
+          },
+          {
+            "step": "limit",
+            "at": [],
+            "kept": true,
+            "place": 0,
+            "limit": 10
+          }
+        ]
+      }
+    },
+    {
+      "name": "an intersection names the children that gave a book it leaves out",
+      "explain": {
+        "source": {
+          "kind": "composite",
+          "combine": "intersection",
+          "children": [
+            {
+              "source": {
+                "kind": "provided",
+                "id": "picks",
+                "family": "catalog",
+                "items": [3, 7]
+              }
+            },
+            {
+              "source": {
+                "kind": "filter",
+                "condition": {
+                  "filter": "short"
+                }
+              }
+            }
+          ]
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": 7,
+      "expect": {
+        "item": 7,
+        "included": false,
+        "state": "ready",
+        "absent": [],
+        "steps": [
+          {
+            "step": "given",
+            "at": [0],
+            "kept": true
+          },
+          {
+            "step": "membership",
+            "at": [0],
+            "kept": true
+          },
+          {
+            "step": "given",
+            "at": [1],
+            "kept": true
+          },
+          {
+            "step": "condition",
+            "at": [1],
+            "kept": false,
+            "tree": {
+              "kind": "filter",
+              "type": "short",
+              "truth": false,
+              "reading": {
+                "kind": "field",
+                "truth": false,
+                "field": "pages",
+                "operator": "lessThan",
+                "expected": 100,
+                "state": "known",
+                "seen": 212
+              }
+            }
+          },
+          {
+            "step": "join",
+            "at": [],
+            "kept": false,
+            "from": [0]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a loading library runs no step",
+      "loading": true,
+      "explain": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": 3,
+      "expect": {
+        "item": 3,
+        "included": false,
+        "state": "loading",
+        "absent": [],
+        "steps": []
+      }
+    },
+    {
+      "name": "a type nothing defines makes the request absent and runs no step",
+      "explain": {
+        "source": {
+          "kind": "filter",
+          "condition": {
+            "filter": "long"
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1
+      },
+      "item": 3,
+      "expect": {
+        "item": 3,
+        "included": false,
+        "state": "absent",
+        "absent": ["condition long"],
+        "steps": []
+      }
+    }
+  ]
+}

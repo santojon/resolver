@@ -11,6 +11,7 @@ import {
   recordOr,
 } from "./check-members";
 import { checkFamilies } from "./check-policy";
+import { checkRankings } from "./check-rankings";
 import { checkSort } from "./check-sorts";
 import { CHOICES, collatorOf, FLAGS } from "./collation";
 import { checkSource } from "./check-sources";
@@ -50,6 +51,7 @@ function checking(r: Members, schema: Members, f: Findings): Checking {
     roles: recordOr(schema.roles),
     definitions: definitionsOf(r, f),
     orders: memberIs({ f }, r, "orders", [], "record") ? (r.orders as Members) : {},
+    rankings: memberIs({ f }, r, "rankings", [], "record") ? (r.rankings as Members) : {},
     families: memberIs({ f }, r, "families", [], "record") ? (r.families as Members) : {},
     clock: clockOf(r, f),
     joined: false,
@@ -102,11 +104,18 @@ function checkRequest(r: Members, schema: Members, f: Findings): void {
   checkSort(r.manualBase, ["manualBase"], ctx);
   checkSort(r.nameSort, ["nameSort"], ctx, true);
   checkSource(r.source, ["source"], ctx);
+  checkRankings(ctx);
 }
 
 /**
  * The findings of a request read against a schema, a snapshot serving as one. An empty list means
  * nothing was found. It never throws and changes nothing it is given.
+ *
+ * @example
+ * ```ts
+ * const problems = validateRequest(JSON.parse(stored), schema);
+ * if (problems.some((d) => d.severity === "error")) return;
+ * ```
  */
 export function validateRequest(
   request: unknown,

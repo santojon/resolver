@@ -59,6 +59,7 @@ const TOPICS = [
   "composites",
   "conditions",
   "definitions",
+  "explain",
   "results",
   "sorting",
   "sources",
@@ -75,7 +76,7 @@ const textIn = ({ items }: World): string =>
   texts(items.flatMap((item) => Object.values(item.values).map(knownOf))).join(" ");
 
 describe("the fixture folder", () => {
-  it("holds the three worlds, each with its world file and the nine topics", () => {
+  it("holds the three worlds, each with its world file and the ten topics", () => {
     expect(worlds).toEqual(["books", "products", "tasks"]);
     const files = [...TOPICS.map((topic) => `${topic}.json`), "world.json"];
     for (const world of worlds) expect(readdirSync(join(FOLDER, world)).sort()).toEqual(files);

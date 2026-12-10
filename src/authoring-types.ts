@@ -5,12 +5,14 @@ import type {
   ClockCondition,
   Condition,
   ConditionGroup,
+  RequirementsCondition,
   FieldCondition,
   FieldOperator,
   FilterCondition,
 } from "./condition-types";
 import type { BuiltIn, BUILT_INS } from "./descriptors";
 import type { Operators } from "./fields";
+import type { Preference, Ranking } from "./ranking-types";
 import type { Request } from "./request-types";
 import type { FieldType, Schema } from "./snapshot-types";
 import type {
@@ -189,6 +191,24 @@ export interface Authoring<S extends Schema = Schema> {
   majority(...conditions: Condition[]): ConditionGroup;
   /** The condition with its negation flipped. */
   not<C extends Condition>(condition: C): C;
+  /**
+   * The roles that decide whether an item passes: what it needs, and what takes it out.
+   *
+   * @since 0.2.0
+   */
+  requirements(roles: Omit<RequirementsCondition, "negate">): RequirementsCondition;
+  /**
+   * A preference of a ranking: a condition and its weight, 1 when left out.
+   *
+   * @since 0.2.0
+   */
+  prefer(condition: Condition, weight?: number): Preference;
+  /**
+   * A ranking: its preferences in the order their weights are summed.
+   *
+   * @since 0.2.0
+   */
+  ranking(...preferred: Preference[]): Ranking;
   /**
    * Orders by each key in turn; a key wrapped by {@link Authoring.reversed} orders the other way.
    */
