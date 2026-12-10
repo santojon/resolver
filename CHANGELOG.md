@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 - 2026-12-10
+
+- Explain requests, add required roles and rank by preferences
+
 ## 0.1.0 - 2026-12-09
 
 - Generic names for items, views and roles

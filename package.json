@@ -1,6 +1,6 @@
 {
   "name": "@santojon/resolver",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Picks and orders the items of a collection by rules: conditions with three-valued logic, sorts and composite sources over a snapshot of fields.",
   "type": "module",
   "main": "./dist/index.cjs",
