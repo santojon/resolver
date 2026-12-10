@@ -476,6 +476,75 @@
       "expect": {
         "kind": "always"
       }
+    },
+    {
+      "name": "a ranking a sort reads names what its conditions read",
+      "dependencies": {
+        "source": {
+          "kind": "filter",
+          "sort": {
+            "keys": ["fit", "spare"]
+          }
+        },
+        "limit": 10,
+        "viewId": "row",
+        "seed": 1,
+        "orders": {
+          "spare": [1, 2]
+        },
+        "rankings": {
+          "fit": {
+            "preferred": [
+              {
+                "condition": {
+                  "field": "finished",
+                  "operator": "equals",
+                  "value": true
+                }
+              },
+              {
+                "condition": {
+                  "filter": "fresh"
+                }
+              },
+              {
+                "condition": {
+                  "clock": "hour",
+                  "operator": "between",
+                  "value": [8, 12]
+                }
+              }
+            ]
+          },
+          "spare": {
+            "preferred": [
+              {
+                "condition": {
+                  "field": "title",
+                  "operator": "isKnown"
+                }
+              }
+            ]
+          },
+          "unread": {
+            "preferred": [
+              {
+                "condition": {
+                  "field": "shelf",
+                  "operator": "isKnown"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "fields": ["finished", "title"],
+        "orders": ["spare"],
+        "filters": ["fresh"],
+        "sorts": [],
+        "clock": ["now", "offsetMinutes"]
+      }
     }
   ]
 }

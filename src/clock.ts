@@ -8,7 +8,8 @@ const HOURS_AHEAD = 192;
 
 const isWhole = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-function partOf(c: ClockCondition, clock: Clock): number | string {
+/** The part of the local time a clock condition tests. */
+export function partOf(c: ClockCondition, clock: Clock): number | string {
   const local = new Date(clock.now + clock.offsetMinutes * 60_000);
   switch (c.clock) {
     case "hour":

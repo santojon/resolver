@@ -40,7 +40,7 @@ export function folder(
 }
 
 // Whether an operand fits as the engine reads it: a pattern fits only when it compiles.
-const operandFits = (d: OperatorDescriptor, value: unknown): boolean =>
+export const operandFits = (d: OperatorDescriptor, value: unknown): boolean =>
   fits(d.operand, value) && (d.operand !== "pattern" || !!patternOf(value as string, true));
 
 function contextOf(
@@ -122,11 +122,12 @@ function unknownTest(condition: FieldCondition, known: Known, d: OperatorDescrip
   return TOTAL.has(d) ? kept(read) : read;
 }
 
-// The operators that read the state are found on a field of any type, declared or not.
-const operatorOf = (condition: FieldCondition, type: FieldType | undefined) =>
+/** The descriptor a field condition reads by: the operators that read the state are found on a
+ *  field of any type, declared or not. */
+export const operatorOf = (condition: FieldCondition, type: FieldType | undefined) =>
   descriptorOf(type, condition.operator) ?? inUse().state.get(condition.operator);
 
-const isKnown = (cell: Cell | undefined): cell is Cell =>
+export const isKnown = (cell: Cell | undefined): cell is Cell =>
   cell?.state === "known" || cell?.state === "stale";
 
 type CellTest = (cell: Cell | undefined) => Truth;

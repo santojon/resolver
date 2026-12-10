@@ -21,6 +21,14 @@ const exported = checker
 const undocumented = (symbol: ts.Symbol) =>
   ts.displayPartsToString(symbol.getDocumentationComment(checker)).trim() === "";
 
+// The functions a caller starts from.
+const ENTRIES = ["authoring", "explain", "resolve", "scoreOf", "validateRequest"];
+const withExample = (name: string) =>
+  exported.some(
+    ([exportedName, symbol]) =>
+      exportedName === name && symbol.getJsDocTags(checker).some((tag) => tag.name === "example"),
+  );
+
 const MEMBER = ts.SymbolFlags.Property | ts.SymbolFlags.Method;
 const membersOf = (symbol: ts.Symbol): ts.Symbol[] =>
   symbol.flags & ts.SymbolFlags.Interface
@@ -50,5 +58,9 @@ describe("the public declarations", () => {
         .map((member) => `${name}.${member.name}`),
     );
     expect(bare).toEqual([]);
+  });
+
+  it("show an example on each entry a caller starts from", () => {
+    expect(ENTRIES.filter((name) => !withExample(name))).toEqual([]);
   });
 });

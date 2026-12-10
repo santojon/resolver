@@ -30,6 +30,8 @@ export interface Reading {
   readonly roles: Members;
   readonly definitions: Definitions;
   readonly families: Members;
+  readonly orders: Members;
+  readonly rankings: Members;
   readonly clock: Clock;
 }
 
@@ -147,21 +149,28 @@ function readFilterCondition(c: Members, r: Reading, at: Place): void {
   at.open.pop();
 }
 
-function readGroup(c: Members, r: Reading, at: Place): void {
-  if (at.open.includes(c) || !Array.isArray(c.conditions)) return;
+function readMembers(c: Members, members: readonly unknown[], r: Reading, at: Place): void {
+  if (at.open.includes(c)) return;
   at.open.push(c);
-  for (const x of c.conditions) readCondition(x, r, deeper(at));
+  for (const x of members) readCondition(x, r, deeper(at));
   at.open.pop();
 }
 
+const readGroup = (c: Members, r: Reading, at: Place) =>
+  readMembers(c, listOf(c.conditions), r, at);
+const readRequirements = (c: Members, r: Reading, at: Place) =>
+  readMembers(c, [...listOf(c.required), ...listOf(c.excluded)], r, at);
+
 type ConditionReader = (c: Members, r: Reading, at: Place) => void;
 
-// The kinds in the order the engine tells them apart; one with none of the three is a field
+// The kinds in the order the engine tells them apart; one with none of them is a field
 // condition.
 const KINDS: readonly [string, ConditionReader][] = [
   ["filter", readFilterCondition],
   ["clock", (c, r) => readClock(c, r)],
   ["match", readGroup],
+  ["required", readRequirements],
+  ["excluded", readRequirements],
 ];
 
 /** Adds what a condition reads; one more than `MAX_DEPTH` groups deep reads nothing. */
@@ -178,13 +187,20 @@ function readPart(part: unknown, r: Reading): void {
 }
 
 // A key is read as the engine holds it: a sort definition, an order-only key, a field of the
-// schema, and else a provider's order.
+// schema, a provider's order, a ranking, and else the provider's order it needs.
 function readKey(key: unknown, r: Reading): void {
   if (typeof key !== "string" || ORDER_ONLY.has(key)) return;
   const definition: unknown = own(r.definitions.sorts, key);
   if (definition !== undefined) readDefinedSort(key, definition, r);
   else if (Object.hasOwn(r.fields, key)) r.reads.fields.add(key);
-  else r.reads.orders.add(key);
+  else readOrderOrRanking(key, r);
+}
+
+function readOrderOrRanking(key: string, r: Reading): void {
+  const ranking: unknown = own(r.orders, key) === undefined ? own(r.rankings, key) : undefined;
+  if (ranking === undefined) r.reads.orders.add(key);
+  const preferred = isRecord(ranking) ? listOf(ranking.preferred) : [];
+  for (const p of preferred.filter(isRecord)) readCondition(p.condition, r);
 }
 
 function readDefinedSort(key: string, definition: unknown, r: Reading): void {

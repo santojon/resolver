@@ -1,4 +1,4 @@
-// The four kinds of condition, and the answer one gives.
+// The five kinds of condition, and the answer one gives.
 import type { Operators } from "./fields";
 import type { FieldId } from "./snapshot-types";
 
@@ -75,5 +75,25 @@ export interface ClockCondition {
   readonly negate?: boolean;
 }
 
-/** Any of the four kinds of condition, which groups nest. */
-export type Condition = FilterCondition | FieldCondition | ClockCondition | ConditionGroup;
+/**
+ * The roles that decide whether an item passes: every required condition must pass it and no
+ * excluded one may. Either side unknown leaves it unknown, unless the other side fails it.
+ *
+ * @since 0.2.0
+ */
+export interface RequirementsCondition {
+  /** What an item needs to pass, joined as `all`. */
+  readonly required?: readonly Condition[];
+  /** What takes an item out, joined as `any`. */
+  readonly excluded?: readonly Condition[];
+  /** Swaps true and false after the join; unknown stays unknown. */
+  readonly negate?: boolean;
+}
+
+/** Any of the five kinds of condition, which groups nest. */
+export type Condition =
+  | FilterCondition
+  | FieldCondition
+  | ClockCondition
+  | ConditionGroup
+  | RequirementsCondition;

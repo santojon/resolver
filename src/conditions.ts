@@ -2,17 +2,26 @@
 // three-valued logic. A filter condition reaches here only when no definition read it, and is
 // absent.
 import { evaluateClock } from "./clock";
-import type { Condition, ConditionGroup, Truth } from "./condition-types";
+import type { Condition, ConditionGroup, RequirementsCondition, Truth } from "./condition-types";
 import { fieldAt, fieldReader } from "./fields";
 import type { Clock, Snapshot } from "./snapshot-types";
-import { isClock, isFilter, type Leaf, type Walk, walk } from "./tree";
+import {
+  type Group,
+  isClock,
+  isFilter,
+  isRequirements,
+  type Leaf,
+  requiredOf,
+  type Walk,
+  walk,
+} from "./tree";
 
-const finiteOr = (n: unknown, fallback: number) =>
+export const finiteOr = (n: unknown, fallback: number) =>
   typeof n === "number" && Number.isFinite(n) ? n : fallback;
 
 // What a member adds to the least and to the most its group can reach: a passing member its weight
 // to both, an unknown one its weight to the most, or to the least when the weight is negative.
-function share(truth: Truth, weight: number): [least: number, most: number] {
+export function share(truth: Truth, weight: number): [least: number, most: number] {
   if (truth === true) return [weight, weight];
   if (truth === false) return [0, 0];
   return weight < 0 ? [weight, 0] : [0, weight];
@@ -32,7 +41,7 @@ function weighted(group: ConditionGroup, truths: Truth[]): Truth {
 }
 
 // A bound left out is none, and one that is no whole number leaves the group unknown.
-function bound(stated: unknown, open: number): number | undefined {
+export function bound(stated: unknown, open: number): number | undefined {
   if (stated === undefined || stated === null) return open;
   return typeof stated === "number" && Number.isInteger(stated) ? stated : undefined;
 }
@@ -49,16 +58,29 @@ export function counted(group: ConditionGroup, truths: Truth[]): Truth {
   return atLeast <= least && most <= atMost ? true : undefined;
 }
 
-function joined(group: ConditionGroup, truths: Truth[]): Truth {
-  if (group.match === "weighted") return weighted(group, truths);
-  if (group.match === "count") return counted(group, truths);
-  const decisive = group.match === "any";
+// `any` when the decisive answer is true, `all` when it is false.
+function either(decisive: boolean, truths: Truth[]): Truth {
   if (truths.includes(decisive)) return decisive;
   return truths.includes(undefined) ? undefined : !decisive;
 }
 
-function groupTruth(group: ConditionGroup, truths: Truth[]): Truth {
-  const truth = joined(group, truths);
+function joined(group: ConditionGroup, truths: Truth[]): Truth {
+  if (group.match === "weighted") return weighted(group, truths);
+  if (group.match === "count") return counted(group, truths);
+  return either(group.match === "any", truths);
+}
+
+const not = (truth: Truth): Truth => (truth === undefined ? truth : !truth);
+
+/** The requirements join: `all` of the required conditions and of the negation of `any` of the
+ *  excluded ones. */
+export function requirementsTruth(group: RequirementsCondition, truths: Truth[]): Truth {
+  const n = requiredOf(group).length;
+  return either(false, [either(false, truths.slice(0, n)), not(either(true, truths.slice(n)))]);
+}
+
+export function groupTruth(group: Group, truths: Truth[]): Truth {
+  const truth = isRequirements(group) ? requirementsTruth(group, truths) : joined(group, truths);
   return truth === undefined || !group.negate ? truth : !truth;
 }
 
@@ -79,7 +101,7 @@ function leafReader<Id extends number | string>(
 }
 
 const groupReader =
-  <A>(group: ConditionGroup, members: ((a: A) => Truth)[]) =>
+  <A>(group: Group, members: ((a: A) => Truth)[]) =>
   (a: A): Truth =>
     groupTruth(
       group,

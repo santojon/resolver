@@ -333,6 +333,236 @@
           "path": ["nameSort", "keys"]
         }
       ]
+    },
+    {
+      "name": "requirements without a member are a warning, and a fault is found in their lists",
+      "validate": {
+        "source": {
+          "kind": "composite",
+          "combine": "union",
+          "children": [
+            {
+              "source": {
+                "kind": "filter",
+                "condition": {
+                  "required": [],
+                  "excluded": []
+                }
+              }
+            },
+            {
+              "source": {
+                "kind": "filter",
+                "condition": {
+                  "excluded": [
+                    {
+                      "field": "colour",
+                      "operator": "isKnown"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "limit": 5,
+        "viewId": "row",
+        "seed": 1
+      },
+      "expect": [
+        {
+          "code": "requirements.empty",
+          "severity": "warning",
+          "path": ["source", "children", 0, "source", "condition"]
+        },
+        {
+          "code": "field.undeclared",
+          "severity": "error",
+          "path": ["source", "children", 1, "source", "condition", "excluded", 0, "field"],
+          "found": "colour"
+        }
+      ]
+    },
+    {
+      "name": "a ranking that is not shaped as the types state",
+      "validate": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 5,
+        "viewId": "row",
+        "seed": 1,
+        "rankings": {
+          "bare": [],
+          "flat": {
+            "preferred": [
+              {
+                "field": "pages",
+                "operator": "lessThan",
+                "value": 200
+              },
+              3
+            ]
+          }
+        }
+      },
+      "expect": [
+        {
+          "code": "shape",
+          "severity": "error",
+          "path": ["rankings", "bare"],
+          "expected": "record",
+          "found": "list"
+        },
+        {
+          "code": "shape",
+          "severity": "error",
+          "path": ["rankings", "flat", "preferred", 0, "condition"],
+          "expected": "record",
+          "found": "missing"
+        },
+        {
+          "code": "shape",
+          "severity": "error",
+          "path": ["rankings", "flat", "preferred", 1],
+          "expected": "record",
+          "found": "number"
+        }
+      ]
+    },
+    {
+      "name": "rankings that are no record",
+      "validate": {
+        "source": {
+          "kind": "filter"
+        },
+        "limit": 5,
+        "viewId": "row",
+        "seed": 1,
+        "rankings": []
+      },
+      "expect": [
+        {
+          "code": "shape",
+          "severity": "error",
+          "path": ["rankings"],
+          "expected": "record",
+          "found": "list"
+        }
+      ]
+    },
+    {
+      "name": "rankings are checked whether a sort names them or not",
+      "validate": {
+        "source": {
+          "kind": "filter",
+          "sort": {
+            "keys": "fit"
+          }
+        },
+        "limit": 5,
+        "viewId": "row",
+        "seed": 1,
+        "rankings": {
+          "fit": {
+            "preferred": [
+              {
+                "condition": {
+                  "field": "pages",
+                  "operator": "lessThan",
+                  "value": 200
+                },
+                "weight": "2"
+              },
+              {
+                "condition": {
+                  "match": "all",
+                  "conditions": [
+                    {
+                      "match": "any",
+                      "conditions": [
+                        {
+                          "field": "colour",
+                          "operator": "isKnown"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "weight": 1
+              }
+            ]
+          },
+          "idle": {
+            "preferred": []
+          },
+          "pages": {
+            "preferred": [
+              {
+                "condition": {
+                  "field": "finished",
+                  "operator": "equals",
+                  "value": true
+                }
+              }
+            ]
+          },
+          "loose": {
+            "preferred": [
+              {
+                "condition": {
+                  "field": "finished",
+                  "operator": "equals",
+                  "value": true
+                },
+                "weight": null
+              }
+            ]
+          }
+        }
+      },
+      "expect": [
+        {
+          "code": "ranking.weight",
+          "severity": "warning",
+          "path": ["rankings", "fit", "preferred", 0, "weight"],
+          "found": "text"
+        },
+        {
+          "code": "field.undeclared",
+          "severity": "error",
+          "path": [
+            "rankings",
+            "fit",
+            "preferred",
+            1,
+            "condition",
+            "conditions",
+            0,
+            "conditions",
+            0,
+            "field"
+          ],
+          "found": "colour"
+        },
+        {
+          "code": "ranking.empty",
+          "severity": "warning",
+          "path": ["rankings", "idle"]
+        },
+        {
+          "code": "ranking.weight",
+          "severity": "warning",
+          "path": ["rankings", "loose", "preferred", 0, "weight"],
+          "found": "null"
+        },
+        {
+          "code": "ranking.shadowed",
+          "severity": "warning",
+          "path": ["rankings", "pages"],
+          "found": "pages"
+        }
+      ]
     }
   ]
 }

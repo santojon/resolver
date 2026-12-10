@@ -144,44 +144,46 @@ const clockCondition = fc.record({
   value,
 });
 
-const { condition } = fc.letrec<{ condition: unknown; group: unknown; filter: unknown }>((tie) => ({
-  condition: fc.oneof(
-    { depthSize: "small", withCrossShrink: true },
-    rarely(fc.constantFrom(...SOUND_FIELDS), fieldCondition),
-    rarely(fc.constantFrom(...SOUND_CLOCKS), clockCondition),
-    tie("group"),
-    tie("filter"),
-  ),
-  group: fc.record(
-    {
-      match: rarely(fc.constantFrom("all", "any", "weighted", "count"), fc.constant("some")),
-      conditions: fc.array(tie("condition"), { maxLength: 3 }),
-      weights: fc.oneof(value, fc.array(fc.integer({ min: -2, max: 3 }), { maxLength: 3 })),
-      threshold: rarely(fc.constantFrom(0, 1, 2), value),
-      atLeast: rarely(fc.constantFrom(null, 0, 1, 4), value),
-      atMost: rarely(fc.constantFrom(null, -1, 1, 2), value),
-    },
-    { requiredKeys: ["match", "conditions"] },
-  ),
-  filter: fc.record(
-    {
-      filter: rarely(
-        fc.constantFrom("pattern", "always", "nested", "joined", "short", "lately", "sized"),
-        fc.constantFrom("lacking", "broken", "missing", "toString"),
-      ),
-      options: fc.record(
-        {
-          pages: rarely(fc.constantFrom(5, "7"), value),
-          pattern: rarely(fc.constantFrom("b", "("), value),
-          size: fc.constantFrom("small", "large"),
-          conditions: fc.array(tie("condition"), { maxLength: 2 }),
-        },
-        { requiredKeys: [] },
-      ),
-    },
-    { requiredKeys: ["filter"] },
-  ),
-}));
+export const { condition } = fc.letrec<{ condition: unknown; group: unknown; filter: unknown }>(
+  (tie) => ({
+    condition: fc.oneof(
+      { depthSize: "small", withCrossShrink: true },
+      rarely(fc.constantFrom(...SOUND_FIELDS), fieldCondition),
+      rarely(fc.constantFrom(...SOUND_CLOCKS), clockCondition),
+      tie("group"),
+      tie("filter"),
+    ),
+    group: fc.record(
+      {
+        match: rarely(fc.constantFrom("all", "any", "weighted", "count"), fc.constant("some")),
+        conditions: fc.array(tie("condition"), { maxLength: 3 }),
+        weights: fc.oneof(value, fc.array(fc.integer({ min: -2, max: 3 }), { maxLength: 3 })),
+        threshold: rarely(fc.constantFrom(0, 1, 2), value),
+        atLeast: rarely(fc.constantFrom(null, 0, 1, 4), value),
+        atMost: rarely(fc.constantFrom(null, -1, 1, 2), value),
+      },
+      { requiredKeys: ["match", "conditions"] },
+    ),
+    filter: fc.record(
+      {
+        filter: rarely(
+          fc.constantFrom("pattern", "always", "nested", "joined", "short", "lately", "sized"),
+          fc.constantFrom("lacking", "broken", "missing", "toString"),
+        ),
+        options: fc.record(
+          {
+            pages: rarely(fc.constantFrom(5, "7"), value),
+            pattern: rarely(fc.constantFrom("b", "("), value),
+            size: fc.constantFrom("small", "large"),
+            conditions: fc.array(tie("condition"), { maxLength: 2 }),
+          },
+          { requiredKeys: [] },
+        ),
+      },
+      { requiredKeys: ["filter"] },
+    ),
+  }),
+);
 
 const KEYS = [
   "title",

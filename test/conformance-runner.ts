@@ -9,6 +9,7 @@ import type {
   Condition,
   Definitions,
   Diagnostic,
+  Ranking,
   Request,
   Result,
   Schema,
@@ -29,6 +30,9 @@ export type Engine = Pick<
   | "expandCondition"
   | "validateRequest"
   | "snapshotFrom"
+  | "explain"
+  | "explainCondition"
+  | "scoreOf"
 >;
 
 /** One case of a file, read and checked: `run` asks the engine and compares its answer. */
@@ -206,6 +210,7 @@ const readSort: Reader = (written, { snapshot, clock, definitions }, where) => {
     seed: (written.seed ?? 0) as number,
     viewId: (written.viewId ?? "") as string,
     collation: written.collation as Collation | undefined,
+    rankings: written.rankings as Request<Id>["rankings"],
   };
   return (engine) => expect(engine.sortIds(ids, written.sort as Sort, context)).toEqual(expected);
 };
@@ -266,15 +271,46 @@ const readValidate: Reader = (written, { snapshot, clock, definitions, families 
   };
 };
 
+const readExplainCondition: Reader = (written, { snapshot, clock, definitions }, where) => {
+  const item = itemOf(written, snapshot, where);
+  const condition = written.explainCondition as Condition;
+  return (engine) =>
+    expect(engine.explainCondition(condition, item, snapshot, clock, definitions)).toEqual(
+      written.expect,
+    );
+};
+
+const readExplain: Reader = (written, { snapshot, clock, definitions, families }, where) => {
+  const item = itemOf(written, snapshot, where);
+  const request = { clock, definitions, families, ...object(written.explain, where) };
+  return (engine) =>
+    expect(engine.explain(request as unknown as Request<Id>, snapshot, item)).toEqual(
+      written.expect,
+    );
+};
+
+const readScore: Reader = (written, { snapshot, clock, definitions }, where) => {
+  const item = itemOf(written, snapshot, where);
+  const ranking = written.score as Ranking;
+  return (engine) =>
+    expect(engine.scoreOf(ranking, item, snapshot, clock, definitions)).toEqual(written.expect);
+};
+
 const KINDS: Record<string, { read: Reader; members: readonly string[] }> = {
   resolve: { read: readResolve, members: [] },
   evaluate: { read: readEvaluate, members: [] },
-  sort: { read: readSort, members: ["ids", "orders", "nameSort", "seed", "viewId", "collation"] },
+  sort: {
+    read: readSort,
+    members: ["ids", "orders", "nameSort", "seed", "viewId", "collation", "rankings"],
+  },
   nextChange: { read: readNextChange, members: ["item"] },
   holdsUntil: { read: readHoldsUntil, members: ["item"] },
   dependencies: { read: readDependencies, members: [] },
   expand: { read: readExpand, members: ["joined"] },
   validate: { read: readValidate, members: [] },
+  explainCondition: { read: readExplainCondition, members: ["item"] },
+  explain: { read: readExplain, members: ["item"] },
+  score: { read: readScore, members: ["item"] },
 };
 
 function kindOf(written: Json, where: string): string {

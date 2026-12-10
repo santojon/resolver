@@ -28,7 +28,7 @@ import type {
 } from "./definition-types";
 import type { Clock } from "./snapshot-types";
 import { inUse } from "./operator-table";
-import { isFilter, MAX_DEPTH, walk } from "./tree";
+import { type Group, isFilter, isRequirements, MAX_DEPTH, requiredOf, walk } from "./tree";
 import { own } from "./own";
 
 const ALWAYS: Condition = { match: "all", conditions: [] };
@@ -130,6 +130,16 @@ function expandFilter(c: FilterCondition, ctx: Context): Condition | boolean {
   return read === undefined ? c : read;
 }
 
+// A group with its members as read, each in the list it came from.
+function rebuilt(group: Group, members: (Condition | boolean)[]): Condition {
+  const trees = members.map(asTree);
+  if (!isRequirements(group)) return { ...group, conditions: trees };
+  const n = requiredOf(group).length;
+  const required = "required" in group ? { required: trees.slice(0, n) } : {};
+  const excluded = "excluded" in group ? { excluded: trees.slice(n) } : {};
+  return { ...group, ...required, ...excluded };
+}
+
 // What is not read stays as stored: a condition past the depth, and a stored group or filter
 // condition that holds itself where it comes up again.
 function expandIn(c: Condition, ctx: Context): Condition | boolean {
@@ -137,7 +147,7 @@ function expandIn(c: Condition, ctx: Context): Condition | boolean {
     c,
     {
       leaf: (x, depth) => (isFilter(x) ? expandFilter(x, { ...ctx, depth }) : x),
-      group: (group, members) => ({ ...group, conditions: members.map(asTree) }),
+      group: rebuilt,
       cut: (x) => x,
     },
     ctx.depth,
@@ -167,10 +177,11 @@ export function readFilter(
   definitions: Definitions,
   clock: Clock,
   joined: boolean,
+  depth = 0,
 ): { read?: Condition; stop?: string } {
   const stops: string[] = [];
   const noted = { ...c, options: { ...c.options, [STOPS]: stops } };
-  const ctx = { definitions, clock, joined, depth: 0, open: [], inside: [c] };
+  const ctx = { definitions, clock, joined, depth, open: [], inside: [c] };
   const read = expandFilter(noted, ctx);
   return read === noted ? { stop: stops[0] } : { read: asTree(read) };
 }

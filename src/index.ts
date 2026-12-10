@@ -13,6 +13,7 @@ export type {
   FieldCondition,
   FieldOperator,
   FilterCondition,
+  RequirementsCondition,
   Truth,
 } from "./condition-types";
 export { evaluate, passing } from "./conditions";
@@ -40,6 +41,8 @@ export type {
   SnapshotOutcome,
 } from "./document-types";
 export { encodeSnapshot } from "./encode";
+export { explain } from "./explain";
+export type { Explanation, ExplainStep, TruthNode, TruthText } from "./explain-types";
 export type {
   Diagnostic,
   DiagnosticCode,
@@ -57,6 +60,8 @@ export { evaluateField, OPERATORS, type Operators } from "./fields";
 export type { OperandShape } from "./operands";
 export type { OperatorContext, OperatorDescriptor, OperatorExample } from "./operator-types";
 export type { KeyDedupe, SlackShare, SourcePolicy } from "./policy-types";
+export { scoreOf } from "./ranking";
+export type { Preference, Ranking, Score } from "./ranking-types";
 export type {
   ChildProvenance,
   CutStage,
@@ -78,6 +83,7 @@ export type {
   Snapshot,
 } from "./snapshot-types";
 export { decodeSnapshot, snapshotFrom } from "./snapshots";
+export { explainCondition } from "./truth-tree";
 export { placeManually, type SortContext, sortIds } from "./sorting";
 export type {
   CompositeChild,

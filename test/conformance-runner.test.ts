@@ -232,13 +232,51 @@ describe("a case", () => {
     const definitions = { filters: { short: { condition: short } } };
     const changes = { name: "changes", nextChange: clock, item: 4, expect: 3_600_000 };
     const expands = { name: "expands", expand: { filter: "short" }, expect: short };
-    expect(() =>
-      run(
-        filed([joined, lacking, evaluated, sorted, changes, expands, faulty, reads, holds], {
-          definitions,
-        }),
-      ),
-    ).not.toThrow();
+    const seen = { state: "known", seen: 90 };
+    const tree = {
+      kind: "field",
+      truth: true,
+      field: "pages",
+      operator: "lessThan",
+      expected: 100,
+    };
+    const told = { name: "tells", explainCondition: short, item: 4, expect: { ...tree, ...seen } };
+    const given = { step: "given", at: [], kept: true };
+    const traced = {
+      name: "traces",
+      explain: {
+        source: { kind: "provided", id: "p", items: [4] },
+        limit: 1,
+        viewId: "v",
+        seed: 1,
+      },
+      item: 4,
+      expect: {
+        item: 4,
+        included: true,
+        position: 0,
+        state: "ready",
+        absent: [],
+        steps: [given, { step: "limit", at: [], kept: true, place: 0, limit: 1 }],
+      },
+    };
+    const preferred = [{ condition: short }];
+    const ranked = {
+      ...sorted,
+      sort: { keys: "fit" },
+      rankings: { fit: { preferred } },
+      expect: [4, 2, 9],
+    };
+    const one = { truth: true, weight: 1 };
+    const scored = {
+      name: "scores",
+      score: { preferred },
+      item: 4,
+      expect: { floor: 1000, ceiling: 1000, preferences: [one] },
+    };
+    const cases = [joined, lacking, evaluated, sorted, changes, expands, faulty, reads, holds];
+    const rest = [told, traced, { ...ranked, name: "ranks" }, scored];
+    expect(() => run(filed([...cases, ...rest], { definitions }))).not.toThrow();
   });
 
   it("reads the snapshot with the loading flag only where it says so", () => {

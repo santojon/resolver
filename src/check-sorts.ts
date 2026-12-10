@@ -11,12 +11,15 @@ type Path = DiagnosticPath;
 const ORDER_ONLY = new Set(["manual", "random", "source_order"]);
 
 // A key is held as the engine holds it: an order-only key, a sort definition, a field of the
-// schema or a provider's order.
-const holds = (key: string, ctx: Checking): boolean =>
+// schema, a provider's order and, past all of those, a ranking.
+export const holdsBeforeRanking = (key: string, ctx: Checking): boolean =>
   ORDER_ONLY.has(key) ||
   !!own(ctx.definitions.sorts, key) ||
   Object.hasOwn(ctx.fields, key) ||
   !!own(ctx.orders, key);
+
+const holds = (key: string, ctx: Checking): boolean =>
+  holdsBeforeRanking(key, ctx) || !!own(ctx.rankings, key);
 
 // A condition part whose reading cannot run, as a definition not shaped as its types state, would
 // stop the sort; one the reading cannot read orders nothing.

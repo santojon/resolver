@@ -6,6 +6,8 @@ import { evaluate } from "./conditions";
 import { definitionCondition } from "./definitions";
 import type { Definitions, SortPart } from "./definition-types";
 import { seededShuffle } from "./random";
+import { scorer } from "./ranking";
+import type { Ranking } from "./ranking-types";
 import type { Clock, FieldType, AnyId, Snapshot } from "./snapshot-types";
 import type { Sort } from "./source-types";
 import { own } from "./own";
@@ -31,6 +33,13 @@ export interface SortContext<Id extends number | string = number> {
   readonly clock?: Clock;
   /** How text orders; the runtime's default without it. */
   readonly collation?: Collation;
+  /**
+   * What a key that nothing else holds orders by: the score of each item in the ranking of that
+   * id.
+   *
+   * @since 0.2.0
+   */
+  readonly rankings?: Readonly<Record<string, Ranking>>;
 }
 
 // The context as the sort reads it, with the text order worked out once.
@@ -136,17 +145,27 @@ function fieldCompare(type: FieldType, field: string, reversed: boolean, ctx: So
   return byKey((item) => keyOf(type, knownValue(s, item, field)), reversed ? -1 : 1, ctx.text);
 }
 
+// The best score first: the higher sum of floor and ceiling, then the higher floor.
+function rankingCompare(ranking: Ranking, reversed: boolean, ctx: Sorting): Compare {
+  const score = once(scorer(ranking, ctx.snapshot, ctx.clock ?? EPOCH, ctx.definitions ?? {}));
+  const sign = reversed ? -1 : 1;
+  return (a, b) => {
+    const [x, y] = [score(a), score(b)];
+    return sign * (y.floor + y.ceiling - (x.floor + x.ceiling) || y.floor - x.floor);
+  };
+}
+
 function providerCompare(order: readonly AnyId[], reversed: boolean): Compare {
   const place = new Map(order.map((id, i) => [id, i] as const));
   const at = (item: AnyId) => place.get(item) ?? Number.MAX_SAFE_INTEGER;
   return (a, b) => (reversed ? -1 : 1) * (at(a) - at(b));
 }
 
-/** Whether a sort key is held: defined, one of every source's orders, a field or a provider's. */
-export function holdsSortKey(
-  key: string,
-  ctx: Pick<SortContext<AnyId>, "snapshot" | "orders" | "definitions">,
-): boolean {
+type Holders = Pick<SortContext<AnyId>, "snapshot" | "orders" | "definitions" | "rankings">;
+
+/** Whether a key is held before any ranking: defined, one of every source's orders, a field or a
+ *  provider's. */
+export function holdsBeforeRanking(key: string, ctx: Omit<Holders, "rankings">): boolean {
   return (
     !!own(ctx.definitions?.sorts, key) ||
     ORDER_ONLY.has(key) ||
@@ -154,6 +173,10 @@ export function holdsSortKey(
     !!own(ctx.orders, key)
   );
 }
+
+/** Whether a sort key is held: as {@link holdsBeforeRanking} says, or by a ranking. */
+export const holdsSortKey = (key: string, ctx: Holders): boolean =>
+  holdsBeforeRanking(key, ctx) || !!own(ctx.rankings, key);
 
 /** The keys of a sort as written, a blank one included. */
 export const writtenKeys = (sort: Sort | undefined): string[] =>
@@ -173,7 +196,9 @@ function keyCompare(key: string, reversed: boolean, ctx: Sorting): Compare | und
   const type = own(ctx.snapshot.fields, key);
   if (type) return fieldCompare(type, key, reversed, ctx);
   const order = own(ctx.orders, key);
-  return order ? providerCompare(order, reversed) : undefined;
+  if (order) return providerCompare(order, reversed);
+  const ranking = own(ctx.rankings, key);
+  return ranking ? rankingCompare(ranking, reversed, ctx) : undefined;
 }
 
 /** The comparator of one key in a chain; manual, random and `source_order` have none. */

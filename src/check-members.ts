@@ -14,6 +14,7 @@ export interface Checking {
   readonly roles: Members;
   readonly definitions: Definitions;
   readonly orders: Members;
+  readonly rankings: Members;
   /** The families the request declares. */
   readonly families: Members;
   /** The clock definitions are read with: the request's, or the epoch when it is unusable. */

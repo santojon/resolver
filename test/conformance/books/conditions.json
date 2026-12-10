@@ -1628,6 +1628,73 @@
         "total": 2,
         "state": "ready"
       }
+    },
+    {
+      "name": "a book required short and not finished passes, fails or stays unknown",
+      "evaluate": {
+        "required": [
+          {
+            "field": "pages",
+            "operator": "lessThan",
+            "value": 300
+          }
+        ],
+        "excluded": [
+          {
+            "field": "finished",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      },
+      "expect": {
+        "true": [3, 7, 2],
+        "false": [12, 1, 9, 14, 10],
+        "unknown": [5, 8]
+      }
+    },
+    {
+      "name": "an exclusion that cannot be decided leaves the book unknown",
+      "evaluate": {
+        "excluded": [
+          {
+            "field": "opened",
+            "operator": "after",
+            "value": "2026-10-10"
+          }
+        ]
+      },
+      "expect": {
+        "true": [5, 2],
+        "false": [12, 3, 1, 9, 14, 10],
+        "unknown": [7, 8]
+      }
+    },
+    {
+      "name": "an exclusion that answers for an unknown open date lets the book through",
+      "evaluate": {
+        "excluded": [
+          {
+            "field": "opened",
+            "operator": "after",
+            "value": "2026-10-10",
+            "ifUnknown": false
+          }
+        ]
+      },
+      "expect": {
+        "true": [7, 5, 8, 2],
+        "false": [12, 3, 1, 9, 14, 10]
+      }
+    },
+    {
+      "name": "requirements with neither list pass every book",
+      "evaluate": {
+        "required": []
+      },
+      "expect": {
+        "true": [12, 3, 7, 1, 9, 5, 14, 8, 2, 10]
+      }
     }
   ]
 }

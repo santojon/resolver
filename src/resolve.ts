@@ -2,7 +2,9 @@
 // after, the cut to the limit, the state, and whether a bounded resolution left items out.
 import { absentFrom, prepared } from "./absent";
 import { type CompositeResolved, resolveSource } from "./composites";
+import type { Notes } from "./explain-types";
 import type { Context, Resolved } from "./finish";
+import { noteMet } from "./notes";
 import { revisionOf } from "./random";
 import type { CutStage, Request, Result, ResultState } from "./request-types";
 import type { AnyId, Snapshot } from "./snapshot-types";
@@ -33,8 +35,9 @@ function result(
   };
 }
 
-function contextOf(request: Request<AnyId>, snapshot: Snapshot<AnyId>): Context {
+function contextOf(request: Request<AnyId>, snapshot: Snapshot<AnyId>, notes?: Notes): Context {
   return {
+    notes,
     request,
     snapshot,
     sorting: {
@@ -46,6 +49,7 @@ function contextOf(request: Request<AnyId>, snapshot: Snapshot<AnyId>): Context 
       viewId: request.viewId,
       clock: request.clock,
       collation: request.collation,
+      rankings: request.rankings,
     },
     hidden: new Set(request.hidden ?? []),
     path: new Set(),
@@ -76,7 +80,27 @@ function placed(got: Resolved, ctx: Context): AnyId[] {
     got.ids,
     order.filter((id) => given.has(id)),
   );
+  if (ctx.notes && pins.includes(ctx.notes.item)) noteMet(ctx.notes, "pinned", true);
   return [...arranged, ...new Set(pins)];
+}
+
+// An item past the read of the request's own source: a cut under the manual order, past the
+// limit otherwise.
+function notePast(got: Resolved, manual: boolean, ctx: Context): void {
+  const { notes, request } = ctx;
+  const at = notes ? (got.past?.indexOf(notes.item) ?? -1) : -1;
+  if (at < 0) return;
+  if (manual && request.manualOrder?.includes(notes?.item as AnyId)) {
+    noteMet(notes, "cut", false, () => ({ stage: "manualOrder" }));
+    return;
+  }
+  noteMet(notes, "limit", false, () => ({ place: got.ids.length + at, limit: request.limit }));
+}
+
+// The place among the items shown, kept when the cut to the limit keeps it.
+function noteLimit(shown: AnyId[], ids: AnyId[], limit: number, notes: Notes | undefined): void {
+  const place = notes ? shown.indexOf(notes.item) : -1;
+  if (place >= 0) noteMet(notes, "limit", place < ids.length, () => ({ place, limit }));
 }
 
 function stateOf(ids: AnyId[], got: Resolved, extra: CompositeResolved | undefined): ResultState {
@@ -91,21 +115,41 @@ function stateOf(ids: AnyId[], got: Resolved, extra: CompositeResolved | undefin
  * The ids a request picks from a snapshot, in order, with the total, the state, the revision and
  * where each came from. A request that names what nothing holds is `absent`, and one that
  * {@link validateRequest} finds no error in never throws.
+ *
+ * @example
+ * ```ts
+ * const { snapshot } = snapshotFrom(books, schema);
+ * if (snapshot) {
+ *   const { ids, total } = resolve(request, snapshot);
+ * }
+ * ```
  */
 export function resolve<Id extends number | string = number>(
   given: Request<Id>,
   snapshot: Snapshot<Id>,
 ): Result<Id>;
 export function resolve(given: Request<AnyId>, snapshot: Snapshot<AnyId>): Result<AnyId> {
+  return resolveWith(given, snapshot);
+}
+
+/** A resolution that notes what it does with one item when given notes. */
+export function resolveWith(
+  given: Request<AnyId>,
+  snapshot: Snapshot<AnyId>,
+  notes?: Notes,
+): Result<AnyId> {
   if (snapshot.loading) return result([], "loading");
-  const request = prepared(given);
+  const request = prepared(given, notes?.origins);
   const absent = absentFrom(request, snapshot);
   if (absent.length) return result([], "absent", { absent });
-  const ctx = contextOf(request, snapshot);
+  const ctx = contextOf(request, snapshot, notes);
   const manual = primaryKey(request.sort) === "manual";
   const got = resolveSource(request.source, request.limit, baseSort(request, manual), 0, ctx);
+  if (notes) notePast(got, manual, ctx);
   const ordered = manual ? placed(got, ctx) : got.ids;
-  const ids = ordered.filter((id) => !ctx.hidden.has(id)).slice(0, Math.max(0, request.limit));
+  const shown = ordered.filter((id) => !ctx.hidden.has(id));
+  const ids = shown.slice(0, Math.max(0, request.limit));
+  noteLimit(shown, ids, request.limit, notes);
   const extra = "children" in got ? (got as CompositeResolved) : undefined;
   return result(ids, stateOf(ids, got, extra), {
     total: got.total,

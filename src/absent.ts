@@ -7,8 +7,9 @@ import { expandCondition } from "./definitions";
 import { choicesOf, failureOf, keyConditions, readKeyConditions } from "./policies";
 import type { SourcePolicy } from "./policy-types";
 import type { Request } from "./request-types";
-import type { AnyId, Snapshot } from "./snapshot-types";
-import { holdsSortKey, type SortContext, writtenKeys } from "./sorting";
+import type { AnyId, Clock, Snapshot } from "./snapshot-types";
+import { own } from "./own";
+import { holdsBeforeRanking, holdsSortKey, type SortContext, writtenKeys } from "./sorting";
 import type {
   CompositeChild,
   CompositeSource,
@@ -59,10 +60,16 @@ function readFamilies(families: Families, read: Reader): Families {
 
 // Every condition of the request read through the definitions, the families' included; a source
 // seen twice stays one.
-export function prepared(request: Request<AnyId>): Request<AnyId> {
+export function prepared(
+  request: Request<AnyId>,
+  origins?: Map<Condition, Condition>,
+): Request<AnyId> {
   const definitions = request.definitions ?? {};
-  const read: Reader = (c, joined = false) =>
-    c && expandCondition(c, definitions, request.clock, joined);
+  const read: Reader = (c, joined = false) => {
+    const out = c && expandCondition(c, definitions, request.clock, joined);
+    if (out && origins) origins.set(out, c as Condition);
+    return out;
+  };
   const done = new Map<Source<AnyId>, Source<AnyId>>();
   const walk = (source: Source<AnyId>): Source<AnyId> => {
     const seen = done.get(source);
@@ -79,8 +86,18 @@ export function prepared(request: Request<AnyId>): Request<AnyId> {
   };
 }
 
-type SortCheck = Pick<SortContext<AnyId>, "snapshot" | "orders" | "definitions">;
+type SortCheck = Pick<SortContext<AnyId>, "snapshot" | "orders" | "definitions" | "rankings"> & {
+  readonly clock: Clock;
+};
 type Check = SortCheck & { readonly families: Families };
+
+// A key that only a ranking holds reads the conditions of its preferences.
+function absentInRanking(key: string, check: SortCheck, out: string[]): void {
+  const ranking = own(check.rankings, key);
+  if (!ranking || holdsBeforeRanking(key, check)) return;
+  for (const { condition } of ranking.preferred)
+    absentConditions(expandCondition(condition, check.definitions ?? {}, check.clock), out);
+}
 
 function absentSorts(
   sort: Sort | undefined,
@@ -88,7 +105,10 @@ function absentSorts(
   out: string[],
   holds = holdsSortKey,
 ): void {
-  for (const key of writtenKeys(sort)) if (!holds(key, check)) out.push(`sort ${key}`);
+  for (const key of writtenKeys(sort)) {
+    if (holds(key, check)) absentInRanking(key, check, out);
+    else out.push(`sort ${key}`);
+  }
 }
 
 // The name sort is what the manual key alone stands on, so it cannot hold that key itself.
@@ -142,8 +162,8 @@ function scan(source: Source<AnyId>, check: Check, seen: Set<Source<AnyId>>, out
 
 export function absentFrom(request: Request<AnyId>, snapshot: Snapshot<AnyId>): string[] {
   const out: string[] = [];
-  const { orders, definitions, families } = request;
-  const check = { snapshot, orders, definitions, families };
+  const { orders, definitions, families, rankings, clock } = request;
+  const check = { snapshot, orders, definitions, families, rankings, clock };
   for (const sort of [request.sort, request.manualBase]) absentSorts(sort, check, out);
   absentSorts(request.nameSort, check, out, holdsNameKey);
   scan(request.source, check, new Set(), out);

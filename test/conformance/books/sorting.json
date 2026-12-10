@@ -514,6 +514,465 @@
         "sensitivity": "base"
       },
       "expect": [12, 3, 2]
+    },
+    {
+      "name": "a ranking key orders by the sum of the floor and ceiling points",
+      "sort": {
+        "keys": "fit"
+      },
+      "rankings": {
+        "fit": {
+          "preferred": [
+            {
+              "condition": {
+                "field": "finished",
+                "operator": "equals",
+                "value": true
+              },
+              "weight": 2
+            },
+            {
+              "condition": {
+                "field": "pages",
+                "operator": "lessThan",
+                "value": 200
+              }
+            }
+          ]
+        }
+      },
+      "expect": [10, 1, 12, 14, 8, 3, 2, 5, 7, 9]
+    },
+    {
+      "name": "an unknown preference ranks between a pass and a fail",
+      "sort": {
+        "keys": "short"
+      },
+      "rankings": {
+        "short": {
+          "preferred": [
+            {
+              "condition": {
+                "field": "pages",
+                "operator": "lessThan",
+                "value": 200
+              }
+            }
+          ]
+        }
+      },
+      "expect": [3, 2, 10, 1, 5, 8, 12, 7, 9, 14]
+    },
+    {
+      "name": "a reversed ranking key puts the lowest score first",
+      "sort": {
+        "keys": "short",
+        "reverse": true
+      },
+      "rankings": {
+        "short": {
+          "preferred": [
+            {
+              "condition": {
+                "field": "pages",
+                "operator": "lessThan",
+                "value": 200
+              }
+            }
+          ]
+        }
+      },
+      "expect": [12, 7, 9, 14, 1, 5, 8, 3, 2, 10]
+    },
+    {
+      "name": "items equal in a ranking fall to the next key",
+      "sort": {
+        "keys": ["short", "title"]
+      },
+      "rankings": {
+        "short": {
+          "preferred": [
+            {
+              "condition": {
+                "field": "pages",
+                "operator": "lessThan",
+                "value": 200
+              }
+            }
+          ]
+        }
+      },
+      "expect": [3, 10, 2, 1, 5, 8, 12, 14, 9, 7]
+    },
+    {
+      "name": "a negative weight orders the items that pass it later",
+      "sort": {
+        "keys": "fit"
+      },
+      "rankings": {
+        "fit": {
+          "preferred": [
+            {
+              "condition": {
+                "field": "genres",
+                "operator": "has",
+                "value": "drama"
+              },
+              "weight": -1
+            },
+            {
+              "condition": {
+                "field": "finished",
+                "operator": "equals",
+                "value": true
+              },
+              "weight": 3
+            }
+          ]
+        }
+      },
+      "expect": [10, 12, 1, 14, 8, 3, 7, 9, 5, 2]
+    },
+    {
+      "name": "equal sums are ordered by the floor",
+      "sort": {
+        "keys": "fit"
+      },
+      "rankings": {
+        "fit": {
+          "preferred": [
+            {
+              "condition": {
+                "field": "progress",
+                "operator": "greaterThan",
+                "value": 50
+              }
+            },
+            {
+              "condition": {
+                "field": "genres",
+                "operator": "has",
+                "value": "travel"
+              },
+              "weight": -1
+            }
+          ]
+        }
+      },
+      "expect": [1, 14, 12, 3, 7, 9, 2, 10, 5, 8]
+    },
+    {
+      "name": "a ranking whose id a field holds is never read",
+      "sort": {
+        "keys": "pages"
+      },
+      "rankings": {
+        "pages": {
+          "preferred": [
+            {
+              "condition": {
+                "field": "finished",
+                "operator": "equals",
+                "value": true
+              }
+            }
+          ]
+        }
+      },
+      "expect": [2, 3, 10, 7, 14, 12, 9, 1, 5, 8]
+    },
+    {
+      "name": "a weight written as a text or not finite counts as 1",
+      "sort": {
+        "keys": "fit"
+      },
+      "rankings": {
+        "fit": {
+          "preferred": [
+            {
+              "condition": {
+                "field": "finished",
+                "operator": "equals",
+                "value": true
+              },
+              "weight": "5"
+            },
+            {
+              "condition": {
+                "field": "pages",
+                "operator": "lessThan",
+                "value": 200
+              },
+              "weight": null
+            }
+          ]
+        }
+      },
+      "expect": [10, 1, 12, 3, 14, 2, 8, 5, 7, 9]
+    },
+    {
+      "name": "a ranking's conditions are read through the definitions",
+      "sort": {
+        "keys": "fit"
+      },
+      "definitions": {
+        "filters": {
+          "slim": {
+            "condition": {
+              "field": "pages",
+              "operator": "lessThan",
+              "value": 200
+            }
+          }
+        }
+      },
+      "rankings": {
+        "fit": {
+          "preferred": [
+            {
+              "condition": {
+                "filter": "slim"
+              }
+            }
+          ]
+        }
+      },
+      "expect": [3, 2, 10, 1, 5, 8, 12, 7, 9, 14]
+    },
+    {
+      "name": "a ranking without preferences keeps the order the items came in",
+      "sort": {
+        "keys": "fit"
+      },
+      "ids": [9, 3, 12, 1],
+      "rankings": {
+        "fit": {
+          "preferred": []
+        }
+      },
+      "expect": [9, 3, 12, 1]
+    },
+    {
+      "name": "the score of an item that passes every preference",
+      "item": 10,
+      "score": {
+        "preferred": [
+          {
+            "condition": {
+              "field": "finished",
+              "operator": "equals",
+              "value": true
+            },
+            "weight": 2
+          },
+          {
+            "condition": {
+              "field": "pages",
+              "operator": "lessThan",
+              "value": 200
+            }
+          }
+        ]
+      },
+      "expect": {
+        "floor": 1000,
+        "ceiling": 1000,
+        "preferences": [
+          {
+            "truth": true,
+            "weight": 2
+          },
+          {
+            "truth": true,
+            "weight": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "an unknown preference widens the span from the floor to the ceiling",
+      "item": 1,
+      "score": {
+        "preferred": [
+          {
+            "condition": {
+              "field": "finished",
+              "operator": "equals",
+              "value": true
+            },
+            "weight": 2
+          },
+          {
+            "condition": {
+              "field": "pages",
+              "operator": "lessThan",
+              "value": 200
+            }
+          }
+        ]
+      },
+      "expect": {
+        "floor": 667,
+        "ceiling": 1000,
+        "preferences": [
+          {
+            "truth": true,
+            "weight": 2
+          },
+          {
+            "truth": "unknown",
+            "weight": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "an unknown preference of negative weight lowers the floor",
+      "item": 5,
+      "score": {
+        "preferred": [
+          {
+            "condition": {
+              "field": "genres",
+              "operator": "has",
+              "value": "drama"
+            },
+            "weight": -1
+          },
+          {
+            "condition": {
+              "field": "finished",
+              "operator": "equals",
+              "value": false
+            },
+            "weight": 2
+          }
+        ]
+      },
+      "expect": {
+        "floor": 333,
+        "ceiling": 667,
+        "preferences": [
+          {
+            "truth": "unknown",
+            "weight": -1
+          },
+          {
+            "truth": true,
+            "weight": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "a preference whose filter type is unread is unknown",
+      "item": 12,
+      "score": {
+        "preferred": [
+          {
+            "condition": {
+              "filter": "nowhere"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "floor": 0,
+        "ceiling": 1000,
+        "preferences": [
+          {
+            "truth": "unknown",
+            "weight": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "a ranking without preferences scores zero",
+      "item": 12,
+      "score": {
+        "preferred": []
+      },
+      "expect": {
+        "floor": 0,
+        "ceiling": 0,
+        "preferences": []
+      }
+    },
+    {
+      "name": "points are rounded half up over the weights' total size",
+      "item": 3,
+      "score": {
+        "preferred": [
+          {
+            "condition": {
+              "field": "finished",
+              "operator": "equals",
+              "value": false
+            }
+          },
+          {
+            "condition": {
+              "field": "pages",
+              "operator": "lessThan",
+              "value": 50
+            },
+            "weight": 15
+          }
+        ]
+      },
+      "expect": {
+        "floor": 63,
+        "ceiling": 63,
+        "preferences": [
+          {
+            "truth": true,
+            "weight": 1
+          },
+          {
+            "truth": false,
+            "weight": 15
+          }
+        ]
+      }
+    },
+    {
+      "name": "negative points are rounded half up as well",
+      "item": 3,
+      "score": {
+        "preferred": [
+          {
+            "condition": {
+              "field": "genres",
+              "operator": "has",
+              "value": "poetry"
+            },
+            "weight": -1
+          },
+          {
+            "condition": {
+              "field": "pages",
+              "operator": "lessThan",
+              "value": 50
+            },
+            "weight": 15
+          }
+        ]
+      },
+      "expect": {
+        "floor": -62,
+        "ceiling": -62,
+        "preferences": [
+          {
+            "truth": true,
+            "weight": -1
+          },
+          {
+            "truth": false,
+            "weight": 15
+          }
+        ]
+      }
     }
   ]
 }

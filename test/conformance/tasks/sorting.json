@@ -98,6 +98,91 @@
       "seed": 3,
       "viewId": "board",
       "expect": ["t-105", "t-104", "t-103", "t-110", "t-108", "t-107", "t-102", "t-101"]
+    },
+    {
+      "name": "a ranking key orders the tasks by their fit",
+      "sort": {
+        "keys": ["next", "summary"]
+      },
+      "rankings": {
+        "next": {
+          "preferred": [
+            {
+              "condition": {
+                "field": "done",
+                "operator": "equals",
+                "value": false
+              },
+              "weight": 3
+            },
+            {
+              "condition": {
+                "field": "blocked",
+                "operator": "equals",
+                "value": true
+              },
+              "weight": -2
+            },
+            {
+              "condition": {
+                "field": "labels",
+                "operator": "has",
+                "value": "urgent"
+              }
+            }
+          ]
+        }
+      },
+      "expect": ["t-102", "t-105", "t-104", "t-110", "t-103", "t-108", "t-101", "t-107"]
+    },
+    {
+      "name": "the score of a task whose state is unknown",
+      "item": "t-110",
+      "score": {
+        "preferred": [
+          {
+            "condition": {
+              "field": "done",
+              "operator": "equals",
+              "value": false
+            },
+            "weight": 3
+          },
+          {
+            "condition": {
+              "field": "blocked",
+              "operator": "equals",
+              "value": true
+            },
+            "weight": -2
+          },
+          {
+            "condition": {
+              "field": "labels",
+              "operator": "has",
+              "value": "urgent"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "floor": 0,
+        "ceiling": 500,
+        "preferences": [
+          {
+            "truth": "unknown",
+            "weight": 3
+          },
+          {
+            "truth": false,
+            "weight": -2
+          },
+          {
+            "truth": false,
+            "weight": 1
+          }
+        ]
+      }
     }
   ]
 }
