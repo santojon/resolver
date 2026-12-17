@@ -16,6 +16,17 @@
     {
       "matchDatasources": ["npm"],
       "minimumReleaseAge": "1 day"
+    },
+    {
+      "description": "Our own scopes install as soon as they are published.",
+      "matchPackageNames": [
+        "@shelveslabs/*",
+        "@open-gaming-tools/*",
+        "@santojon/*",
+        "@deck-shelves/*",
+        "@shelveshub/*"
+      ],
+      "minimumReleaseAge": "0 days"
     }
   ]
 }
