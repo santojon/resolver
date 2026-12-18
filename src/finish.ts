@@ -4,6 +4,7 @@
 import { dedupeByTitle } from "./dedupe";
 import type { Notes } from "./explain-types";
 import { noteDedupe, noteStep } from "./notes";
+import type { Room } from "./parts";
 import type { CutStage, Request, ResultState } from "./request-types";
 import type { AnyId, Snapshot } from "./snapshot-types";
 import type { SortContext } from "./sorting";
@@ -30,6 +31,8 @@ export interface Context {
   readonly cut: Set<CutStage>;
   /** Present when one item is explained. */
   readonly notes?: Notes;
+  /** Present when the resolution is read a part at a time. */
+  readonly room?: Room;
 }
 
 /** How many items a bounded source reads for a limit: the limit, twice the hidden items and the

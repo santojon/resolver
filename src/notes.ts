@@ -1,6 +1,7 @@
 // What a resolution writes down about one item when it is asked to explain it. Without notes,
 // every function here returns at once.
 import type { ExplainStep, Notes } from "./explain-types";
+import type { Parts } from "./parts";
 import type { AnyId } from "./snapshot-types";
 
 type Step = ExplainStep<AnyId>;
@@ -66,10 +67,10 @@ export function noteDedupe(
 }
 
 /** Runs the resolution of a composite's child with the notes inside it. */
-export function inChild<T>(notes: Notes | undefined, i: number, run: () => T): T {
-  if (!notes) return run();
+export function* inChild<T>(notes: Notes | undefined, i: number, parts: Parts<T>): Parts<T> {
+  if (!notes) return yield* parts;
   notes.at.push(i);
-  const out = run();
+  const out = yield* parts;
   notes.at.pop();
   return out;
 }

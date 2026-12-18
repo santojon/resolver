@@ -1,6 +1,7 @@
 // Items of one name kept once: the added items that share a name and a group, and the name dedupe
 // a request asks for.
 import { plainText, roleFlag, roleText } from "./cells";
+import { keptIn, type Parts, type Room, whole } from "./parts";
 import type { AnyId, Snapshot } from "./snapshot-types";
 
 // A title compared without case, marks or punctuation, for the name option.
@@ -18,9 +19,22 @@ export function dedupeAdded<Id extends number | string = number>(
   ids: readonly Id[],
   s: Snapshot<Id>,
 ): Id[] {
+  return whole(dedupeAddedIn(ids, s));
+}
+
+/** {@link dedupeAdded}, read a part at a time. */
+export function* dedupeAddedIn<Id extends number | string>(
+  ids: readonly Id[],
+  s: Snapshot<Id>,
+  room?: Room,
+): Parts<Id[]> {
   if (s.roles?.name === undefined) return [...ids];
   const seen = new Set<string>();
-  return ids.filter((id) => !roleFlag(s, id, s.roles?.added) || firstOfName(s, id, seen));
+  return yield* keptIn(
+    ids,
+    room,
+    (id) => !roleFlag(s, id, s.roles?.added) || firstOfName(s, id, seen),
+  );
 }
 
 // Whether an added item is the first of its name and group, which is then remembered; one without

@@ -2,15 +2,16 @@
 // failure, the membership, the hidden items, the conditions, the order, the dedupe and the total.
 import { roleFlag } from "./cells";
 import type { Condition } from "./condition-types";
-import { passing } from "./conditions";
-import { dedupeAdded } from "./dedupe";
+import { passingInParts } from "./conditions";
+import { dedupeAdded, dedupeAddedIn } from "./dedupe";
 import { evaluateField } from "./fields";
 import { type Context, finish, keptCount, type Resolved, sizeIn } from "./finish";
 import { dedupeByKey } from "./key-dedupe";
 import { noteDedupe, noteGiven, noteStep } from "./notes";
 import { type Choices, choicesOf, failureOf } from "./policies";
 import type { AnyId, Clock, FieldId, Snapshot } from "./snapshot-types";
-import { primaryKey, sortIds } from "./sorting";
+import type { Parts } from "./parts";
+import { primaryKey, sortIdsInParts } from "./sorting";
 import type { KeyDedupe } from "./policy-types";
 import type { FilterSource, ProvidedSource, Sort } from "./source-types";
 import { anyIn } from "./tree";
@@ -81,14 +82,14 @@ function shown(ids: AnyId[], hidden: Choices["hidden"], ctx: Context): AnyId[] {
 }
 
 /** The items a condition passes, noted as the step that read it. */
-export function passingIn(
+export function* passingIn(
   c: Condition | undefined,
   ids: readonly AnyId[],
   step: "childFilter" | "condition" | "joinedFilter",
   ctx: Context,
-): AnyId[] {
+): Parts<AnyId[]> {
   if (!c) return ids as AnyId[];
-  const out = passing(c, ids, ctx.snapshot, ctx.request.clock);
+  const out = yield* passingInParts(c, ids, ctx.snapshot, ctx.request.clock, ctx.room);
   noteStep(ctx.notes, step, ids, out, (n) => ({ tree: n.tree(c, step === "joinedFilter") }));
   return out;
 }
@@ -98,10 +99,10 @@ function dedupeOf(dedupe: Choices["dedupe"], ctx: Context): (ids: AnyId[]) => An
   return (ids) => dedupeByKey(ids, dedupe as KeyDedupe, ctx.snapshot, ctx.request.clock);
 }
 
-function deduped(ids: AnyId[], dedupe: Choices["dedupe"], ctx: Context): AnyId[] {
+function* deduped(ids: AnyId[], dedupe: Choices["dedupe"], ctx: Context): Parts<AnyId[]> {
   if (dedupe === "none") return ids;
   const once = dedupeOf(dedupe, ctx);
-  const out = once(ids);
+  const out = dedupe === "added" ? yield* dedupeAddedIn(ids, ctx.snapshot, ctx.room) : once(ids);
   noteDedupe(ctx.notes, "dedupe", ids, out, once);
   return out;
 }
@@ -125,18 +126,18 @@ function membersOf(given: AnyId[], choices: Settled, ctx: Context): AnyId[] {
 }
 
 // The provider's items each once, kept by the membership, the hidden choice and the conditions.
-function kept(source: ProvidedSource<AnyId>, choices: Settled, ctx: Context): AnyId[] {
+function* kept(source: ProvidedSource<AnyId>, choices: Settled, ctx: Context): Parts<AnyId[]> {
   const given = [...new Set(source.items)];
   noteGiven(ctx.notes, given);
   const members = membersOf(given, choices, ctx);
-  const filtered = passingIn(
+  const filtered = yield* passingIn(
     source.childFilter,
     shown(members, choices.hidden, ctx),
     "childFilter",
     ctx,
   );
   const own = choices.condition === "skip" ? undefined : source.condition;
-  return passingIn(own, filtered, "condition", ctx);
+  return yield* passingIn(own, filtered, "condition", ctx);
 }
 
 function gaveNone(ctx: Context, state: Resolved["state"]): Resolved {
@@ -144,31 +145,34 @@ function gaveNone(ctx: Context, state: Resolved["state"]): Resolved {
   return { ids: [], state };
 }
 
-export function provided(
+export function* provided(
   source: ProvidedSource<AnyId>,
   limit: number,
   sort: Sort | undefined,
   ctx: Context,
-): Resolved {
+): Parts<Resolved> {
   const state = failureOf(source.state);
   if (!source.items) return gaveNone(ctx, state ?? "absent");
   const choices = settled(source, sort, ctx);
   if (state && choices.failure === "noItems") return gaveNone(ctx, state);
-  const matched = kept(source, choices, ctx);
-  const ordered = choices.order === "given" ? matched : sortIds(matched, sort, ctx.sorting);
-  const ids = deduped(ordered, choices.dedupe, ctx);
+  const matched = yield* kept(source, choices, ctx);
+  const ordered =
+    choices.order === "given"
+      ? matched
+      : yield* sortIdsInParts(matched, sort, ctx.sorting, ctx.room);
+  const ids = yield* deduped(ordered, choices.dedupe, ctx);
   const done = finish(ids, sizeIn(ctx, limit, choices.slack(limit)), ctx);
   return { ...done, ...totalOf(choices.total, keptCount(done), source.total), state };
 }
 
 // A filter orders by its own sort, else by the sort it is given, else by name; without a
 // condition every item passes.
-export function filtered(
+export function* filtered(
   source: FilterSource,
   limit: number,
   sort: Sort | undefined,
   ctx: Context,
-): Resolved {
+): Parts<Resolved> {
   const { snapshot: s, request } = ctx;
   const choices = choicesOf(source);
   const own = source.sort
@@ -176,11 +180,12 @@ export function filtered(
     : (sort ?? request.nameSort);
   noteGiven(ctx.notes, s.items);
   const matched = shown(
-    passingIn(source.condition, s.items, "condition", ctx),
+    yield* passingIn(source.condition, s.items, "condition", ctx),
     choices.hidden,
     ctx,
   );
-  const ids = deduped(sortIds(matched, own, ctx.sorting), choices.dedupe, ctx);
+  const sorted = yield* sortIdsInParts(matched, own, ctx.sorting, ctx.room);
+  const ids = yield* deduped(sorted, choices.dedupe, ctx);
   const done = finish(ids, sizeIn(ctx, limit), ctx);
   return { ...done, ...totalOf(choices.total, keptCount(done), undefined) };
 }

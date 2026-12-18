@@ -69,7 +69,7 @@ export type {
   Result,
   ResultState,
 } from "./request-types";
-export { resolve } from "./resolve";
+export { type GradualOptions, resolve, resolveGradually } from "./resolve";
 export type {
   Cell,
   CellState,

@@ -11,6 +11,7 @@ import type { Ranking } from "./ranking-types";
 import type { Clock, FieldType, AnyId, Snapshot } from "./snapshot-types";
 import type { Sort } from "./source-types";
 import { own } from "./own";
+import { type Parts, type Room, sortedIn, whole } from "./parts";
 
 type Compare = (a: AnyId, b: AnyId) => number;
 type Key = number | string | undefined;
@@ -206,48 +207,71 @@ function comparator(key: string, reversed: boolean, ctx: Sorting): Compare | und
   return ORDER_ONLY.has(key) ? undefined : keyCompare(key, reversed, ctx);
 }
 
-function sortOrderOnly<Id extends AnyId>(
+// How a sort orders: a list already in its order, or a compare, the whole order reversed after it
+// when a defined key alone asks.
+type Plan<Id> = { readonly ids: Id[] } | { readonly compare: Compare; readonly reversed: boolean };
+
+function orderOnly<Id extends AnyId>(
   ids: readonly Id[],
   key: string,
   reversed: boolean,
   ctx: Sorting,
-): Id[] {
-  if (key === "random") return seededShuffle(ids, ctx.seed, ctx.viewId);
-  if (key === "source_order") return reversed ? [...ids].reverse() : [...ids];
+): Plan<Id> {
+  if (key === "random") return { ids: seededShuffle(ids, ctx.seed, ctx.viewId) };
+  if (key === "source_order") return { ids: reversed ? [...ids].reverse() : [...ids] };
   // Alone, the manual key orders by name: the manual order goes over it. The name sort cannot
   // stand on itself, so inside it the key holds nothing.
-  return ctx.nameSort ? ordered(ids, ctx.nameSort, { ...ctx, nameSort: undefined }) : [...ids];
+  return ctx.nameSort
+    ? planOf(ids, ctx.nameSort, { ...ctx, nameSort: undefined })
+    : { ids: [...ids] };
 }
 
 // A defined key reversed alone reverses the whole order, its ties included.
-function sortDefined<Id extends AnyId>(
-  ids: readonly Id[],
-  defined: Compare,
-  reversed: boolean,
-): Id[] {
-  const sorted = [...ids].sort(defined);
-  return reversed ? sorted.reverse() : sorted;
-}
-
-function sortByKey<Id extends AnyId>(
+function keyPlan<Id extends AnyId>(
   ids: readonly Id[],
   key: string,
   reversed: boolean,
   ctx: Sorting,
-): Id[] {
-  if (ORDER_ONLY.has(key)) return sortOrderOnly(ids, key, reversed, ctx);
+): Plan<Id> {
+  if (ORDER_ONLY.has(key)) return orderOnly(ids, key, reversed, ctx);
   const defined = definedCompare(key, ctx);
-  if (defined) return sortDefined(ids, defined, reversed);
+  if (defined) return { compare: defined, reversed };
   const compare = comparator(key, reversed, ctx);
-  return compare ? [...ids].sort(compare) : [...ids];
+  return compare ? { compare, reversed: false } : { ids: [...ids] };
 }
 
-function ordered<Id extends AnyId>(ids: readonly Id[], sort: Sort | undefined, ctx: Sorting): Id[] {
+function planOf<Id extends AnyId>(
+  ids: readonly Id[],
+  sort: Sort | undefined,
+  ctx: Sorting,
+): Plan<Id> {
   const keys = sort ? keysOf(sort) : [];
-  if (!sort || keys.length === 0) return [...ids];
-  if (keys.length === 1) return sortByKey(ids, keys[0] as string, reverseAt(sort, 0), ctx);
+  if (!sort || keys.length === 0) return { ids: [...ids] };
+  if (keys.length === 1) return keyPlan(ids, keys[0] as string, reverseAt(sort, 0), ctx);
   const compares = keys.flatMap((k, i) => comparator(k, reverseAt(sort, i), ctx) ?? []);
-  return [...ids].sort(inTurn(compares));
+  return { compare: inTurn(compares), reversed: false };
+}
+
+function* orderedIn<Id extends AnyId>(
+  ids: readonly Id[],
+  sort: Sort | undefined,
+  ctx: Sorting,
+  room?: Room,
+): Parts<Id[]> {
+  const plan = planOf(ids, sort, ctx);
+  if ("ids" in plan) return plan.ids;
+  const sorted = yield* sortedIn(ids, plan.compare, room);
+  return plan.reversed ? sorted.reverse() : sorted;
+}
+
+/** The ids in the order of a sort, read a part at a time. */
+export function sortIdsInParts<Id extends number | string = number>(
+  ids: readonly Id[],
+  sort: Sort | undefined,
+  ctx: SortContext<Id>,
+  room?: Room,
+): Parts<Id[]> {
+  return orderedIn(ids, sort, { ...ctx, text: textCompare(ctx.collation) } as Sorting, room);
 }
 
 /** The ids in the order of a sort; ids of either kind, as the snapshot holds them. */
@@ -256,7 +280,7 @@ export function sortIds<Id extends number | string = number>(
   sort: Sort | undefined,
   ctx: SortContext<Id>,
 ): Id[] {
-  return ordered(ids, sort, { ...ctx, text: textCompare(ctx.collation) } as Sorting);
+  return whole(sortIdsInParts(ids, sort, ctx));
 }
 
 /** The manual order over a base order: placed items the source gives, the others, then the rest. */

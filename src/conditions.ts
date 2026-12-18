@@ -4,6 +4,7 @@
 import { evaluateClock } from "./clock";
 import type { Condition, ConditionGroup, RequirementsCondition, Truth } from "./condition-types";
 import { fieldAt, fieldReader } from "./fields";
+import { keptIn, type Parts, type Room, whole } from "./parts";
 import type { Clock, Snapshot } from "./snapshot-types";
 import {
   type Group,
@@ -154,10 +155,21 @@ export function passing<Id extends number | string = number>(
   s: Snapshot<Id>,
   clock: Clock,
 ): Id[] {
+  return whole(passingInParts(c, items, s, clock));
+}
+
+/** The items a condition passes, read a part at a time. */
+export function* passingInParts<Id extends number | string>(
+  c: Condition | undefined,
+  items: readonly Id[],
+  s: Snapshot<Id>,
+  clock: Clock,
+  room?: Room,
+): Parts<Id[]> {
   if (!c) return [...items];
   if (items.length === 0) return [];
   const read = readerOf(c, s, clock);
-  return items.filter((item) => read(item) === true);
+  return yield* keptIn(items, room, (item) => read(item) === true);
 }
 
 const TYPES: Walk<string[]> = {
