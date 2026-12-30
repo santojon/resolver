@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 - 2026-12-30
+
+- Prepare releases from a workflow
+- Resolve shelves gradually and abort with the signal's reason
+
 ## 0.2.0 - 2026-12-10
 
 - Explain requests, add required roles and rank by preferences
