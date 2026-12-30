@@ -4,7 +4,8 @@ import { type Context, finish, keptCount, type Resolved, readSize, sizeIn } from
 import { inChild, noteMet } from "./notes";
 import type { ChildProvenance, ResultState } from "./request-types";
 import type { AnyId } from "./snapshot-types";
-import { placeManually, primaryKey, sortIds } from "./sorting";
+import type { Parts } from "./parts";
+import { placeManually, primaryKey, sortIdsInParts } from "./sorting";
 import type { CompositeChild, CompositeSource, Sort, Source } from "./source-types";
 import { filtered, passingIn, provided } from "./sources";
 
@@ -169,22 +170,22 @@ function notePast(
   notePlace(child, got.ids.length + at, own, ctx);
 }
 
-function resolveChild(
+function* resolveChild(
   source: CompositeSource<AnyId>,
   child: CompositeChild<AnyId>,
   cap: number,
   sort: Sort | undefined,
   depth: number,
   ctx: Context,
-): ChildResolved {
+): Parts<ChildResolved> {
   const own = ownLimit(child, ctx.bounded);
   const placed = placedOf(child);
   const order = childSort(child, sort, ctx.request.nameSort);
   const read = childRead(child, cap, ctx);
-  const got = resolveSource(childSource(child, order), read, order, depth + 1, ctx);
+  const got = yield* resolveSource(childSource(child, order), read, order, depth + 1, ctx);
   const ordered = placed ? placedIn(got.ids, placed) : got.ids;
   // The composite's child filter holds on every child, together with the child's own.
-  const filtered = passingIn(source.childFilter, ordered, "childFilter", ctx);
+  const filtered = yield* passingIn(source.childFilter, ordered, "childFilter", ctx);
   noteCuts(source, child, got, filtered.length, ctx);
   notePast(source, child, got, ctx);
   if (own) noteOwnLimit(child, filtered, own, ctx);
@@ -223,17 +224,17 @@ function noteJoin(groups: AnyId[][], merged: AnyId[], ctx: Context): void {
   if (from.length > 0) noteMet(ctx.notes, "join", merged.includes(item as AnyId), () => ({ from }));
 }
 
-function joinChildren(
+function* joinChildren(
   source: CompositeSource<AnyId>,
   groups: AnyId[][],
   sort: Sort | undefined,
   ctx: Context,
-): AnyId[] {
+): Parts<AnyId[]> {
   const merged = combined(source, groups, sort);
   if (ctx.notes) noteJoin(groups, merged, ctx);
-  const joined = passingIn(source.joinedFilter, merged, "joinedFilter", ctx);
+  const joined = yield* passingIn(source.joinedFilter, merged, "joinedFilter", ctx);
   return !keepsOrder(source, sort) && joined.length > 1
-    ? sortIds(joined, sort, ctx.sorting)
+    ? yield* sortIdsInParts(joined, sort, ctx.sorting, ctx.room)
     : joined;
 }
 
@@ -267,23 +268,24 @@ const childState = (r: ChildResolved): ChildProvenance => ({
   count: r.ids.length,
 });
 
-function composite(
+function* composite(
   source: CompositeSource<AnyId>,
   limit: number,
   sort: Sort | undefined,
   depth: number,
   ctx: Context,
-): CompositeResolved {
+): Parts<CompositeResolved> {
   if (depth >= MAX_COMPOSITE_DEPTH || ctx.path.has(source)) return emptied("error");
   if (source.children.length === 0) return emptied("empty");
   ctx.path.add(source);
   const cap = childCap(source, readSize(limit, ctx.hidden.size));
-  const results = source.children.map((child, i) =>
-    inChild(ctx.notes, i, () => resolveChild(source, child, cap, sort, depth, ctx)),
-  );
+  const results: ChildResolved[] = [];
+  for (const [i, child] of source.children.entries()) {
+    results.push(yield* inChild(ctx.notes, i, resolveChild(source, child, cap, sort, depth, ctx)));
+  }
   ctx.path.delete(source);
   const groups = results.map((r) => r.ids);
-  const merged = joinChildren(source, groups, sort, ctx);
+  const merged = yield* joinChildren(source, groups, sort, ctx);
   const done = finish(merged, sizeIn(ctx, limit), ctx);
   return {
     ...done,
@@ -301,7 +303,7 @@ export function resolveSource(
   sort: Sort | undefined,
   depth: number,
   ctx: Context,
-): Resolved {
+): Parts<Resolved> {
   if (source.kind === "provided") return provided(source, limit, sort, ctx);
   if (source.kind === "composite") return composite(source, limit, sort, depth, ctx);
   return filtered(source, limit, sort, ctx);

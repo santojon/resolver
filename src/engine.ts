@@ -13,7 +13,7 @@ import { evaluateField } from "./fields";
 import { type Table, tableOf, within } from "./operator-table";
 import type { OperatorDescriptor } from "./operator-types";
 import { scoreOf } from "./ranking";
-import { resolve } from "./resolve";
+import { resolve, resolveGradually } from "./resolve";
 import type { FieldType } from "./snapshot-types";
 import { sortIds } from "./sorting";
 import { explainCondition } from "./truth-tree";
@@ -33,6 +33,12 @@ export interface Engine {
   readonly passing: typeof passing;
   /** The ids a request picks from a snapshot. */
   readonly resolve: typeof resolve;
+  /**
+   * The ids a request picks from a snapshot, read a part at a time.
+   *
+   * @since 0.3.0
+   */
+  readonly resolveGradually: typeof resolveGradually;
   /** Every source, filter type and sort key a request names that nothing defines or holds. */
   readonly absentIn: typeof absentIn;
   /** The ids of a snapshot in the order a sort asks. */
@@ -75,6 +81,15 @@ export interface EngineOutcome {
 /** The built-in operators, grouped by the field types that offer them. */
 export const OPERATOR_DESCRIPTORS: readonly OperatorDescriptor[] = BUILT_INS;
 
+// Each part reads through the engine's operators, whoever asks for the next one.
+function* partsWithin<T>(table: Table, parts: Generator<void, T, void>): Generator<void, T, void> {
+  for (;;) {
+    const next = within(table, () => parts.next());
+    if (next.done) return next.value;
+    yield;
+  }
+}
+
 function bound<F extends (...args: never[]) => unknown>(table: Table, f: F): F {
   const call = f as unknown as (...args: unknown[]) => unknown;
   return ((...args: unknown[]) => within(table, () => call(...args))) as unknown as F;
@@ -97,6 +112,8 @@ function engineOf(table: Table): Engine {
     evaluateField: bound(table, evaluateField),
     passing: bound(table, passing),
     resolve: bound(table, resolve),
+    resolveGradually: ((...args: Parameters<typeof resolveGradually>) =>
+      partsWithin(table, resolveGradually(...args))) as typeof resolveGradually,
     absentIn: bound(table, absentIn),
     sortIds: bound(table, sortIds),
     expandCondition: bound(table, expandCondition),

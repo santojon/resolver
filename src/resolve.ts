@@ -5,6 +5,7 @@ import { type CompositeResolved, resolveSource } from "./composites";
 import type { Notes } from "./explain-types";
 import type { Context, Resolved } from "./finish";
 import { noteMet } from "./notes";
+import { type Parts, type Room, roomOf, type Signal, untilAborted, whole } from "./parts";
 import { revisionOf } from "./random";
 import type { CutStage, Request, Result, ResultState } from "./request-types";
 import type { AnyId, Snapshot } from "./snapshot-types";
@@ -12,6 +13,7 @@ import { placeManually, primaryKey } from "./sorting";
 import type { Sort } from "./source-types";
 
 const STAGES: readonly CutStage[] = ["manualOrder", "children", "ownLimit"];
+const PART_SIZE = 500;
 
 const totalPart = ({ total, totalKind = "exact" }: Partial<Result<AnyId>>) =>
   total === undefined ? {} : { total, totalKind };
@@ -35,9 +37,15 @@ function result(
   };
 }
 
-function contextOf(request: Request<AnyId>, snapshot: Snapshot<AnyId>, notes?: Notes): Context {
+function contextOf(
+  request: Request<AnyId>,
+  snapshot: Snapshot<AnyId>,
+  notes?: Notes,
+  room?: Room,
+): Context {
   return {
     notes,
+    room,
     request,
     snapshot,
     sorting: {
@@ -132,19 +140,74 @@ export function resolve(given: Request<AnyId>, snapshot: Snapshot<AnyId>): Resul
   return resolveWith(given, snapshot);
 }
 
+/** What {@link resolveGradually} is read with. */
+export interface GradualOptions {
+  /** About how many items each part reads; 500 when left out. */
+  readonly size?: number;
+  /**
+   * Ends the resolution once aborted, an `AbortSignal` for one: the next `next()` throws its
+   * reason and reads nothing more.
+   */
+  readonly signal?: Signal;
+}
+
+/**
+ * {@link resolve} read a part at a time: each `next()` reads about `size` items and the last one
+ * gives the result, the same {@link resolve} gives. A caller can do other work between parts, and
+ * end it there with `signal`.
+ *
+ * @example
+ * ```ts
+ * const parts = resolveGradually(request, snapshot);
+ * let next = parts.next();
+ * while (!next.done) next = parts.next();
+ * const { ids } = next.value;
+ * ```
+ *
+ * @since 0.3.0
+ */
+export function resolveGradually<Id extends number | string = number>(
+  given: Request<Id>,
+  snapshot: Snapshot<Id>,
+  options?: GradualOptions,
+): Generator<void, Result<Id>, void>;
+export function resolveGradually(
+  given: Request<AnyId>,
+  snapshot: Snapshot<AnyId>,
+  options: GradualOptions = {},
+): Parts<Result<AnyId>> {
+  const room = roomOf(options.size ?? PART_SIZE);
+  return untilAborted(resolvedIn(given, snapshot, undefined, room), options.signal);
+}
+
 /** A resolution that notes what it does with one item when given notes. */
 export function resolveWith(
   given: Request<AnyId>,
   snapshot: Snapshot<AnyId>,
   notes?: Notes,
 ): Result<AnyId> {
+  return whole(resolvedIn(given, snapshot, notes));
+}
+
+function* resolvedIn(
+  given: Request<AnyId>,
+  snapshot: Snapshot<AnyId>,
+  notes?: Notes,
+  room?: Room,
+): Parts<Result<AnyId>> {
   if (snapshot.loading) return result([], "loading");
   const request = prepared(given, notes?.origins);
   const absent = absentFrom(request, snapshot);
   if (absent.length) return result([], "absent", { absent });
-  const ctx = contextOf(request, snapshot, notes);
+  const ctx = contextOf(request, snapshot, notes, room);
   const manual = primaryKey(request.sort) === "manual";
-  const got = resolveSource(request.source, request.limit, baseSort(request, manual), 0, ctx);
+  const got = yield* resolveSource(
+    request.source,
+    request.limit,
+    baseSort(request, manual),
+    0,
+    ctx,
+  );
   if (notes) notePast(got, manual, ctx);
   const ordered = manual ? placed(got, ctx) : got.ids;
   const shown = ordered.filter((id) => !ctx.hidden.has(id));

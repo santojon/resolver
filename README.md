@@ -56,6 +56,10 @@ dependency.
   limit, and the result then says whether it is complete and which stages left items out. A filter
   type or sort key nothing defines, or a source nothing holds, gives no item and the state
   `absent`, never a wider result.
+- **Gradual resolution:** `resolveGradually` reads the same resolution a part at a time, each
+  `next()` reading about `size` items (500 by default), so a caller on an interface thread can let
+  it draw between parts. Its last part gives what `resolve` gives. Given a `signal`, it ends at the
+  next part once the signal is aborted, throwing its reason.
 - **Manual order:** a view sorted by hand arranges what its source gives, and pins after it the
   items the source did not give, when the library holds them.
 - **Analysis:** `dependencies` lists the fields, provider orders, filter types, sort definitions

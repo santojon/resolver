@@ -556,6 +556,10 @@ interface ValidationOptions {
     };
 }
 export declare function validateSnapshot(snapshot: unknown, options?: ValidationOptions): Diagnostic[];
+interface Signal {
+    readonly aborted: boolean;
+    readonly reason: unknown;
+}
 interface SortContext<Id extends number | string = number> {
     readonly snapshot: Snapshot<Id>;
     readonly definitions?: Definitions;
@@ -604,6 +608,11 @@ export declare function encodeSnapshot<Id extends number | string = number>(s: S
 export declare function explain<Id extends number | string = number>(request: Request<Id>, snapshot: Snapshot<Id>, item: Id): Explanation<Id>;
 export declare function scoreOf<Id extends number | string = number>(ranking: Ranking, item: Id, snapshot: Snapshot<Id>, clock: Clock, definitions?: Definitions): Score;
 export declare function resolve<Id extends number | string = number>(given: Request<Id>, snapshot: Snapshot<Id>): Result<Id>;
+interface GradualOptions {
+    readonly size?: number;
+    readonly signal?: Signal;
+}
+export declare function resolveGradually<Id extends number | string = number>(given: Request<Id>, snapshot: Snapshot<Id>, options?: GradualOptions): Generator<void, Result<Id>, void>;
 export declare function explainCondition<Id extends number | string = number>(c: Condition, item: Id, snapshot: Snapshot<Id>, clock: Clock, definitions?: Definitions): TruthNode;
 export declare function validateRequest(request: unknown, schema: Schema, options?: ValidationOptions): Diagnostic[];
 interface Engine {
@@ -613,6 +622,7 @@ interface Engine {
     readonly evaluateField: typeof evaluateField;
     readonly passing: typeof passing;
     readonly resolve: typeof resolve;
+    readonly resolveGradually: typeof resolveGradually;
     readonly absentIn: typeof absentIn;
     readonly sortIds: typeof sortIds;
     readonly expandCondition: typeof expandCondition;
@@ -636,4 +646,4 @@ export declare const OPERATOR_DESCRIPTORS: readonly OperatorDescriptor[];
 export declare function createEngine(options?: EngineOptions): EngineOutcome;
 export declare function snapshotFrom<Id extends number | string = number>(records: readonly object[], schema: Schema, options?: SnapshotOptions): SnapshotOutcome<Id>;
 export declare function decodeSnapshot<Id extends number | string = number>(value: unknown): SnapshotOutcome<Id>;
-export type { Authoring, Cell, CellState, ChildProvenance, Clock, ClockCondition, ClockMember, Collation, CompositeChild, CompositeSource, Condition, ConditionGroup, CutStage, DefinedChoice, DefinedClock, DefinedField, DefinedGroup, DefinedValue, Definition, Definitions, Dependencies, Diagnostic, DiagnosticCode, DiagnosticPath, EncodedCell, EncodedItem, EncodedSnapshot, Engine, EngineOutcome, ExplainStep, Explanation, FieldCondition, FieldId, FieldOperator, FieldType, FieldValue, FilterCondition, FilterDefinition, FilterSource, Hold, ItemId, KeyDedupe, MemberValue, OperandShape, OperatorContext, OperatorDescriptor, OperatorExample, Operators, OptionValue, Preference, ProvidedSource, Ranking, Request, RequirementsCondition, Result, ResultState, Roles, Schema, Score, Severity, SlackShare, Snapshot, SnapshotOptions, SnapshotOutcome, Sort, SortContext, SortDefinition, SortPart, Source, SourcePolicy, Truth, TruthNode, TruthText, ValidationOptions, ViewBuilder };
+export type { Authoring, Cell, CellState, ChildProvenance, Clock, ClockCondition, ClockMember, Collation, CompositeChild, CompositeSource, Condition, ConditionGroup, CutStage, DefinedChoice, DefinedClock, DefinedField, DefinedGroup, DefinedValue, Definition, Definitions, Dependencies, Diagnostic, DiagnosticCode, DiagnosticPath, EncodedCell, EncodedItem, EncodedSnapshot, Engine, EngineOutcome, ExplainStep, Explanation, FieldCondition, FieldId, FieldOperator, FieldType, FieldValue, FilterCondition, FilterDefinition, FilterSource, GradualOptions, Hold, ItemId, KeyDedupe, MemberValue, OperandShape, OperatorContext, OperatorDescriptor, OperatorExample, Operators, OptionValue, Preference, ProvidedSource, Ranking, Request, RequirementsCondition, Result, ResultState, Roles, Schema, Score, Severity, SlackShare, Snapshot, SnapshotOptions, SnapshotOutcome, Sort, SortContext, SortDefinition, SortPart, Source, SourcePolicy, Truth, TruthNode, TruthText, ValidationOptions, ViewBuilder };
