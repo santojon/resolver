@@ -77,6 +77,4 @@ export interface CompositeSource<Id extends number | string = number> {
 
 /** Where a request's items come from. */
 export type Source<Id extends number | string = number> =
-  | ProvidedSource<Id>
-  | FilterSource
-  | CompositeSource<Id>;
+  ProvidedSource<Id> | FilterSource | CompositeSource<Id>;

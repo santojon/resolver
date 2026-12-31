@@ -92,8 +92,4 @@ export interface RequirementsCondition {
 
 /** Any of the five kinds of condition, which groups nest. */
 export type Condition =
-  | FilterCondition
-  | FieldCondition
-  | ClockCondition
-  | ConditionGroup
-  | RequirementsCondition;
+  FilterCondition | FieldCondition | ClockCondition | ConditionGroup | RequirementsCondition;

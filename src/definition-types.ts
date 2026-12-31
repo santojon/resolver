@@ -26,9 +26,7 @@ type Single = Constant | OptionValue | MemberValue;
 
 /** A value in a definition: a constant, an option, a member's property, a list, or seconds ago. */
 export type DefinedValue =
-  | Single
-  | readonly Single[]
-  | { readonly secondsAgo: number | OptionValue };
+  Single | readonly Single[] | { readonly secondsAgo: number | OptionValue };
 
 /** A stored condition can name any operator; a definition only one the engine knows. */
 export interface DefinedField extends Omit<FieldCondition, "operator" | "value" | "unknownAs"> {

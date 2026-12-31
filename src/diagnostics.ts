@@ -68,15 +68,7 @@ const SEVERITY: Readonly<Record<DiagnosticCode, Severity>> = {
 };
 
 export type Kind =
-  | "missing"
-  | "null"
-  | "flag"
-  | "number"
-  | "text"
-  | "list"
-  | "map"
-  | "record"
-  | "other";
+  "missing" | "null" | "flag" | "number" | "text" | "list" | "map" | "record" | "other";
 
 const PLAIN: Readonly<Record<string, Kind>> = {
   undefined: "missing",
