@@ -2,7 +2,7 @@
 // policy written out as the source's own, each choice that holds on a condition settled by hand.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as engine from "../src";
 import type { Condition, Request, Snapshot, Sort, Source, SourcePolicy } from "../src";

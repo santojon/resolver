@@ -1,6 +1,6 @@
 // The engine's lookups, its patterns built once and its sort keys read once give what the plain
 // way gives: a scan of each list, a pattern built for each test, a key read on each compare.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   type Cell,

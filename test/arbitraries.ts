@@ -1,6 +1,6 @@
 // Requests and snapshots drawn at random over one schema: mostly what a careful caller writes,
 // sometimes what a careless one does.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { OPERATORS, type Snapshot } from "../src";
 import { FAMILIES } from "./families";
 import { noon, snapshotOf } from "./snapshot";
